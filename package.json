@@ -1,0 +1,15 @@
+{
+  "name": "gestao-nassau-garden",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "atualizar": "node data/scripts/atualizar_dados.mjs",
+    "login-extranet": "node data/scripts/viana_extranet/login.mjs",
+    "mapas": "node tools/gerar-mapas.mjs",
+    "servidor": "npx http-server . -p 5500 -c-1"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
+  }
+}

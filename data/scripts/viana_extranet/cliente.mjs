@@ -1,0 +1,139 @@
+// cliente.mjs
+//
+// Cliente pra acessar, a partir de Node.js, a página "Gestão de Agendamento"
+// (Ass/Chamado/GestaoAgendamento) da extranet Viana & Moura — chamados de
+// assistência técnica, filtrados por tipoAbertura=1 (pedido do usuário em
+// 2026-09-14, substitui a fonte antiga Ass/Chamado/PendenciaAvaliacao que
+// estava puxando dado errado pro cartão "Pendências de Avaliação").
+//
+// A extranet não tem API pública: é login por sessão (cookie). O acesso
+// aqui reaproveita uma sessão já logada — rode login.mjs uma vez (ou quando
+// expirar) pra logar manualmente e salvar os cookies em sessao.json. Este
+// módulo nunca lê, pede ou guarda senha — só os cookies da sessão.
+//
+// sessao.json equivale a estar logado na conta — está no .gitignore.
+
+import { chromium } from "playwright";
+import { existsSync } from "fs";
+import { fileURLToPath } from "url";
+import path from "path";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export const BASE_URL = "https://extranet.vianaemoura.com.br";
+export const SESSION_FILE = path.join(__dirname, "sessao.json");
+// tipoAbertura=1: filtro indicado pelo usuário (ver comentário acima) — não
+// sabemos ainda o que ele significa na extranet, só que é o critério certo
+// pro cartão. sync=1 veio junto na URL original, mantido por precaução.
+export const URL_GESTAO_AGENDAMENTO = `${BASE_URL}/Ass/Chamado/GestaoAgendamento?tipoAbertura=1&sync=1`;
+
+export function temSessaoSalva() {
+  return existsSync(SESSION_FILE);
+}
+
+/**
+ * Abre um navegador usando a sessão salva e devolve { browser, context, page }.
+ * Lembre de chamar `await browser.close()` quando terminar.
+ */
+export async function abrirSessao({ headless = true } = {}) {
+  if (!temSessaoSalva()) {
+    throw new Error(
+      `Nenhuma sessão salva encontrada em ${SESSION_FILE}.\n` +
+        "Rode primeiro: node data/scripts/viana_extranet/login.mjs"
+    );
+  }
+  const browser = await chromium.launch({ headless });
+  const context = await browser.newContext({ storageState: SESSION_FILE });
+  const page = await context.newPage();
+  return { browser, context, page };
+}
+
+/**
+ * Extrai as linhas da tabela da página atual. Colunas assumidas (a
+ * confirmar na primeira extração real — ver comentário no script de
+ * extração): Número, Abertura, Prazo, Local, UGB, Vila, Casa/Quadra,
+ * Solicitante, Telefones, Status Atual, Tipo, Ações.
+ */
+async function extrairChamadosDaPagina(page) {
+  return page.$$eval("table tbody tr", (trs) =>
+    trs
+      .filter((tr) => tr.querySelectorAll("td").length >= 11) // pula linha de cabeçalho (th)
+      .map((tr) => {
+        const tds = tr.querySelectorAll("td");
+        const texto = (i) => (tds[i] ? tds[i].innerText.trim() : "");
+        return {
+          numero: texto(0),
+          abertura: texto(1),
+          prazo: texto(2),
+          local: texto(3),
+          ugb: texto(4),
+          vila: texto(5),
+          casaQuadra: texto(6),
+          solicitante: texto(7),
+          // Lido aqui só porque a coluna existe na tabela — NUNCA é
+          // gravado no processed (ver privacidade_repo_publico).
+          telefones: texto(8)
+            .split("\n")
+            .map((t) => t.trim())
+            .filter((t) => t && t !== "-"),
+          statusAtual: texto(9),
+          tipo: texto(10),
+        };
+      })
+  );
+}
+
+/**
+ * Vai para a próxima página da listagem. Em vez de clicar na seta "›" (a
+ * tela mostra um modal "#carregando" que intercepta o clique bem na hora
+ * da transição, derrubando o Playwright em timeout), lemos o href do link
+ * e navegamos direto — mesmo destino, sem a corrida com o overlay.
+ * Devolve `true` se avançou, `false` se já estava na última página.
+ */
+async function irParaProximaPagina(page) {
+  const botaoProximo = page.locator(".pagination a:has(i.fa-chevron-right)").first();
+  if ((await botaoProximo.count()) === 0) return false;
+
+  const li = botaoProximo.locator("xpath=..");
+  const desabilitado = await li.evaluate((el) => el.classList.contains("disabled")).catch(() => false);
+  if (desabilitado) return false;
+
+  const href = await botaoProximo.getAttribute("href");
+  if (!href) return false;
+
+  const destino = new URL(href, BASE_URL).toString();
+  await page.goto(destino, { waitUntil: "networkidle" });
+  return true;
+}
+
+/**
+ * Busca os chamados de Gestão de Agendamento (tipoAbertura=1), percorrendo
+ * as páginas.
+ */
+export async function listarChamadosAgendamento({ headless = true, maxPaginas = 60 } = {}) {
+  const { browser, page } = await abrirSessao({ headless });
+  const chamados = [];
+
+  try {
+    await page.goto(URL_GESTAO_AGENDAMENTO, { waitUntil: "networkidle" });
+
+    // A extranet às vezes devolve o aviso "É necessário fazer login" sem
+    // trocar a URL — sem esta checagem a extração gravava 0 chamados.
+    if (!page.url().includes("GestaoAgendamento") || /necess[aá]rio fazer login/i.test(await page.innerText("body"))) {
+      throw new Error(
+        "A sessão salva parece ter expirado (fomos redirecionados para outra " +
+          "página). Rode novamente: node data/scripts/viana_extranet/login.mjs"
+      );
+    }
+
+    for (let pagina = 1; pagina <= maxPaginas; pagina += 1) {
+      chamados.push(...(await extrairChamadosDaPagina(page)));
+      const avancou = await irParaProximaPagina(page);
+      if (!avancou) break;
+    }
+  } finally {
+    await browser.close();
+  }
+
+  return chamados;
+}

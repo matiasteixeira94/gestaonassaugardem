@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistência Técnica · Gestão de Obras · Nassau Garden</title>
+  <link rel="icon" href="assets/img/simbolo-vm.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@400;500;600;700&family=Ubuntu:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sb-hero">
+      <button class="sb-toggle" id="sb-toggle" aria-label="Recolher menu" title="Recolher / expandir menu">
+        <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <img src="assets/img/logo-ng.webp" alt="Nassau Garden" class="sb-logo">
+      <svg class="sb-simbolo" viewBox="596 160 740 1130" aria-hidden="true"><path class="vm-r" d="M664,585 L770,493 L770,580 L664,672Z M606,781 L770,643 L770,734 L606,872Z M606,937 L770,799 L770,889 L606,1027Z M606,1092 L770,954 L770,1045 L606,1183Z M664,1196 L770,1105 L770,1192 L664,1283Z M1033,429 L1140,337 L1140,424 L1033,516Z M976,625 L1140,487 L1140,577 L976,715Z M976,781 L1140,643 L1140,733 L976,871Z M976,936 L1140,798 L1140,888 L976,1026Z M1033,1040 L1140,948 L1140,1035 L1033,1127Z"/><path class="vm-g" d="M792,493 L898,585 L898,672 L792,580Z M792,643 L956,781 L956,872 L792,734Z M792,799 L956,937 L956,1027 L792,889Z M792,954 L956,1092 L956,1183 L792,1045Z M792,1105 L898,1196 L898,1283 L792,1192Z M1162,337 L1269,429 L1269,516 L1162,424Z M1162,487 L1326,625 L1326,715 L1162,577Z M1162,643 L1326,781 L1326,871 L1162,733Z M1162,798 L1326,936 L1326,1026 L1162,888Z M1162,948 L1269,1040 L1269,1127 L1162,1035Z"/><rect class="vm-r" x="769" y="323" width="28" height="134" rx="14"/><rect class="vm-r" x="1137" y="167" width="28" height="134" rx="14"/></svg>
+      <span class="sb-titulo">Gestão de Obras</span>
+    </div>
+
+    <dl class="sb-obra">
+      <div><dt>Torres</dt><dd>2</dd></div>
+      <div><dt>Pavimentos</dt><dd>18</dd></div>
+      <div><dt>Unidades</dt><dd>396</dd></div>
+    </dl>
+
+    <span class="sb-label">Módulos</span>
+    <nav class="sb-nav">
+      <button class="sb-item" disabled title="Produção · em breve">
+        <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5M9 10h.01M15 10h.01M9 13h.01M15 13h.01"/></svg>
+        <span class="sb-txt">Produção</span>
+        <span class="sb-breve">Em breve</span>
+      </button>
+      <button class="sb-item" disabled title="Infraestrutura · em breve">
+        <svg viewBox="0 0 24 24"><path d="M4 20L8 4M20 20L16 4M12 5v2M12 10v3M12 16v3"/></svg>
+        <span class="sb-txt">Infraestrutura</span>
+        <span class="sb-breve">Em breve</span>
+      </button>
+      <button class="sb-item ativo" title="Assistência Técnica">
+        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+        <span class="sb-txt">Assistência Técnica</span>
+        <span class="sb-badge" id="nav-at-badge" hidden></span>
+      </button>
+    </nav>
+
+
+    <div class="sb-rodape">
+      <span class="sb-label">Realização</span>
+      <div class="sb-vmc" role="img" aria-label="Viana e Moura Construções">
+        <svg class="vm-simbolo" viewBox="596 160 740 1130" aria-hidden="true"><path class="vm-r" d="M664,585 L770,493 L770,580 L664,672Z M606,781 L770,643 L770,734 L606,872Z M606,937 L770,799 L770,889 L606,1027Z M606,1092 L770,954 L770,1045 L606,1183Z M664,1196 L770,1105 L770,1192 L664,1283Z M1033,429 L1140,337 L1140,424 L1033,516Z M976,625 L1140,487 L1140,577 L976,715Z M976,781 L1140,643 L1140,733 L976,871Z M976,936 L1140,798 L1140,888 L976,1026Z M1033,1040 L1140,948 L1140,1035 L1033,1127Z"/><path class="vm-g" d="M792,493 L898,585 L898,672 L792,580Z M792,643 L956,781 L956,872 L792,734Z M792,799 L956,937 L956,1027 L792,889Z M792,954 L956,1092 L956,1183 L792,1045Z M792,1105 L898,1196 L898,1283 L792,1192Z M1162,337 L1269,429 L1269,516 L1162,424Z M1162,487 L1326,625 L1326,715 L1162,577Z M1162,643 L1326,781 L1326,871 L1162,733Z M1162,798 L1326,936 L1326,1026 L1162,888Z M1162,948 L1269,1040 L1269,1127 L1162,1035Z"/><rect class="vm-r" x="769" y="323" width="28" height="134" rx="14"/><rect class="vm-r" x="1137" y="167" width="28" height="134" rx="14"/></svg>
+        <div class="vm-nome"><b>viana e moura</b><span>construções</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <span class="eyebrow">Nassau Garden · Dados reais</span>
+        <h1>Assistência Técnica</h1>
+        <p class="muted" id="sub-atualizado">Carregando dados…</p>
+      </div>
+      <div class="seg abas" role="tablist">
+        <button class="active" data-aba="chamados" role="tab">Chamados</button>
+        <button data-aba="nps" role="tab">NPS</button>
+      </div>
+    </header>
+
+    <div id="erro"></div>
+
+    <section class="card filtros">
+      <div class="filtros-grid">
+        <label>De<input type="date" id="f-de"></label>
+        <label>Até<input type="date" id="f-ate"></label>
+        <label class="so-chamados">Tipo de chamado<select id="f-tc"><option value="">Todos</option></select></label>
+        <label class="so-chamados">Status<select id="f-st"><option value="">Todos</option></select></label>
+        <label class="so-chamados">Gravidade<select id="f-gv"><option value="">Todas</option></select></label>
+        <label class="so-chamados">Categoria<select id="f-cat"><option value="">Todas</option></select></label>
+        <label class="so-chamados busca">Buscar<input type="search" id="f-busca" placeholder="Nº do chamado, unidade ou problema"></label>
+        <button class="btn ghost sm" id="f-limpar">Limpar filtros</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ABA CHAMADOS -->
+    <section class="aba" id="aba-chamados">
+      <div class="ind-cab">
+        <h2 class="h-sec">Indicadores</h2>
+        <p class="card-sub" id="ind-periodo"></p>
+      </div>
+      <div class="kpis kpis-4" id="kpis"></div>
+      <div class="kpis kpis-pct-row" id="kpis-pct"></div>
+      <div class="kpis-op" id="kpis-op"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Chamados por categoria</h2><p class="card-sub">Categoria = primeira parte do campo Problema. Um chamado com itens de categorias diferentes conta em cada uma. Clique numa categoria para ver os problemas relatados.</p></div>
+          <div class="seg" id="cat-modo"><button class="active" data-m="chamados">Chamados</button><button data-m="itens">Itens</button></div>
+        </div>
+        <div class="legend cat-leg" id="cat-leg"></div>
+        <div id="g-cat"></div>
+      </div>
+
+      <div class="grid-2-1">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Evolução diária</h2><p class="card-sub">Itens relatados por dia de abertura. Clique num dia para filtrar.</p></div>
+          </div>
+          <div id="g-dia"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Por status</h2><p class="card-sub">Clique para filtrar.</p></div></div>
+          <div id="g-status"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2>Gravidade dos chamados</h2><p class="card-sub">1 é a mais urgente. Clique para filtrar.</p></div></div>
+          <div id="g-gv"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Tempo médio por etapa</h2><p class="card-sub">Dias corridos, chamados que já passaram pela etapa.</p></div></div>
+          <div id="g-tempo"></div>
+        </div>
+      </div>
+
+      <div class="mapa-wrap">
+        <div class="card mapa-card">
+          <div class="card-head">
+            <div><h2>Mapa de chamados</h2><p class="card-sub" id="mapa-sub"></p></div>
+            <div class="card-head-tools">
+              <select id="mapa-sel" aria-label="Planta"></select>
+              <div class="seg zoom">
+                <button type="button" data-zoom="in" title="Aproximar">+</button>
+                <button type="button" data-zoom="out" title="Afastar">−</button>
+                <button type="button" data-zoom="fit" title="Ajustar">Ajustar</button>
+              </div>
+            </div>
+          </div>
+          <div class="mapa" id="mapa"></div>
+          <div class="legend">
+            <span><i class="sw z0"></i>Sem pendências</span>
+            <span><i class="sw z1"></i>Com chamado pendente</span>
+            <span class="muted small">Arraste para mover, use a roda do mouse para zoom.</span>
+          </div>
+        </div>
+        <div class="card painel-local">
+          <h2>Unidades com mais itens</h2>
+          <p class="card-sub" id="unid-sub"></p>
+          <div id="g-unid"></div>
+        </div>
+      </div>
+
+      <div class="card" id="card-agendamento">
+        <div class="card-head"><div><h2>Chamados aguardando agendamento</h2><p class="card-sub">Direto da extranet (Gestão de Agendamento). Critério da própria extranet.</p></div></div>
+        <div id="agendamento"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Chamados: detalhamento</h2><p class="card-sub" id="tab-sub"></p></div>
+          <button class="btn ghost sm" id="btn-csv">Exportar planilha</button>
+        </div>
+        <div class="scroll-x"><table class="table" id="tabela"></table></div>
+        <div class="pager" id="pager"></div>
+      </div>
+    </section>
+
+    <!-- ABA NPS -->
+    <section class="aba" id="aba-nps" hidden>
+      <div id="nps"></div>
+    </section>
+
+    <p class="rodape-fonte muted small" id="rodape-fonte"></p>
+  </main>
+
+  <script src="assets/mapas/mapas.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

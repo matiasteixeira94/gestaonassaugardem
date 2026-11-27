@@ -1,0 +1,405 @@
+/* Gestão de Obras · Nassau Garden · Assistência Técnica
+   Lê os JSON gerados por data/scripts/*.mjs (npm run atualizar).
+   Precisa ser servido por HTTP (npm run servidor ou qualquer servidor estático). */
+(async () => {
+  "use strict";
+
+  // ---------- utilidades ----------
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Number(n).toLocaleString("pt-BR");
+  const br = (s) => (s ? s.slice(0, 10).split("-").reverse().join("/") : "—");
+  const dias = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 864e5);
+  const hoje = new Date().toISOString().slice(0, 10);
+  const media = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const contar = (lista, f) => { const m = new Map(); lista.forEach((x) => { const k = f(x); m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  async function carregar(nome) {
+    const r = await fetch(nome, { cache: "no-store" });
+    if (!r.ok) throw new Error(`${nome}: HTTP ${r.status}`);
+    return r.json();
+  }
+
+  // ---------- status ----------
+  // Pendente = registrado/avaliado sem execução (mesmo critério do matiasdev).
+  const PENDENTES = ["Inserido", "Avaliado"];
+  const ENCERRADOS = ["Realizado", "Finalizado Não Procedente", "Cancelado", "Excluído", "Pesquisa Realizada"];
+  const grupoStatus = (s) => (PENDENTES.includes(s) ? "pendente" : ENCERRADOS.includes(s) ? "encerrado" : "andamento");
+  const COR_GRUPO = { pendente: "var(--ng-orange)", andamento: "var(--vm-gold)", encerrado: "var(--ng-teal)" };
+
+  // ---------- dados ----------
+  let at, nps = null, ag = null, vinc = { unidades: {} };
+  try {
+    at = await carregar("data/processed/assistencia_tecnica.json");
+  } catch (e) {
+    $("#erro").innerHTML = `<div class="card aviso"><b>Não foi possível carregar os dados.</b><br>
+      ${location.protocol === "file:" ? "A página foi aberta direto do arquivo. Rode <code>npm run servidor</code> e acesse <code>http://localhost:5500</code>." : "Rode <code>npm run atualizar</code> para gerar <code>data/processed/assistencia_tecnica.json</code>."}
+      <br><span class="muted small">${esc(e.message)}</span></div>`;
+    $("#sub-atualizado").textContent = "Sem dados";
+    return;
+  }
+  [nps, ag, vinc] = await Promise.all([
+    carregar("data/processed/nps.json").catch(() => null),
+    carregar("data/processed/chamados_agendamento.json").catch(() => null),
+    carregar("data/raw/unidades_nassau.json").catch(() => ({ unidades: {} })),
+  ]);
+  const itens = at.itens;
+  const hist = at.historico || {};
+  const unidadeDe = (i) => {
+    const v = i.uid && vinc.unidades?.[i.uid];
+    if (v) return { label: `Torre ${v.torre} · ${v.apto}`, torre: v.torre };
+    if (i.un) return { label: i.un, torre: null };
+    return { label: i.uid ? `Unid. #${i.uid}` : "Não informada", torre: null };
+  };
+
+  // ---------- cabeçalho, barra lateral ----------
+  const quando = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
+  $("#sub-atualizado").textContent = `${at.escopo} · atualizado em ${quando(at.atualizado_em)}`;
+  $("#rodape-fonte").textContent = `Fonte: ${at.fonte}`;
+
+  const SB = "ng-sidebar-recolhida";
+  const aplicarSB = (v) => document.body.classList.toggle("sb-mini", v);
+  aplicarSB(localStorage.getItem(SB) === "1");
+  $("#sb-toggle").onclick = () => { const v = !document.body.classList.contains("sb-mini"); localStorage.setItem(SB, v ? "1" : "0"); aplicarSB(v); };
+
+  // ---------- filtros ----------
+  const F = { de: "", ate: "", tc: "", st: "", gv: "", cat: "", busca: "", dia: "", uid: "" };
+  const opcoes = (sel, valores) => $(sel).insertAdjacentHTML("beforeend", valores.map((v) => `<option>${esc(v)}</option>`).join(""));
+  opcoes("#f-tc", [...new Set(itens.map((i) => i.tc))].sort());
+  opcoes("#f-st", [...new Set(itens.map((i) => i.st))].sort());
+  opcoes("#f-gv", [...new Set(itens.map((i) => i.gv))].sort());
+  opcoes("#f-cat", [...new Set(itens.map((i) => i.cat))].sort((a, b) => a.localeCompare(b, "pt-BR")));
+  const ligar = (id, k) => $(id).addEventListener("input", (e) => { F[k] = e.target.value; pagina = 0; render(); });
+  ligar("#f-de", "de"); ligar("#f-ate", "ate"); ligar("#f-tc", "tc"); ligar("#f-st", "st"); ligar("#f-gv", "gv"); ligar("#f-cat", "cat"); ligar("#f-busca", "busca");
+  $("#f-limpar").onclick = () => { Object.keys(F).forEach((k) => (F[k] = "")); $$(".filtros input, .filtros select").forEach((e) => (e.value = "")); pagina = 0; render(); };
+  const setF = (k, v) => { F[k] = F[k] === v ? "" : v; const el = $(`#f-${k}`); if (el) el.value = F[k]; pagina = 0; render(); };
+
+  function filtrados() {
+    const q = F.busca.trim().toLowerCase();
+    return itens.filter((i) =>
+      (!F.de || (i.da && i.da >= F.de)) && (!F.ate || (i.da && i.da <= F.ate)) &&
+      (!F.tc || i.tc === F.tc) && (!F.st || i.st === F.st) && (!F.gv || i.gv === F.gv) && (!F.cat || i.cat === F.cat) &&
+      (!F.dia || i.da === F.dia) && (!F.uid || i.uid === F.uid) &&
+      (!q || `${i.id} ${unidadeDe(i).label} ${i.pb}`.toLowerCase().includes(q)));
+  }
+
+  function renderChips() {
+    const nomes = { de: "De", ate: "Até", tc: "Tipo", st: "Status", gv: "Gravidade", cat: "Categoria", busca: "Busca", dia: "Dia", uid: "Unidade" };
+    const ativos = Object.entries(F).filter(([, v]) => v);
+    $("#chips").innerHTML = ativos.map(([k, v]) => `<button class="chip" data-k="${k}">${nomes[k]}: <b>${esc(k === "dia" || k === "de" || k === "ate" ? br(v) : k === "uid" ? unidadeDe({ uid: v }).label : v)}</b> ✕</button>`).join("");
+    $$(".chip").forEach((b) => (b.onclick = () => setF(b.dataset.k, F[b.dataset.k])));
+  }
+
+  // ---------- componentes ----------
+  const kpi = (label, valor, hint, cls = "") => `<div class="kpi ${cls}"><div class="label">${label}</div><div class="value">${valor}</div><div class="hint">${hint}</div></div>`;
+  function barras(lista, { max, cor, onClick, ativo, total } = {}) {
+    if (!lista.length) return `<p class="empty">Sem dados com esses filtros.</p>`;
+    const m = max ?? Math.max(...lista.map((x) => x[1]));
+    return `<div class="barras">${lista.map(([k, v]) => `
+      <button class="bar-row ${onClick ? "click" : ""} ${ativo === k ? "on" : ""}" data-k="${esc(k)}" ${onClick ? "" : "disabled"}>
+        <span class="bar-lbl" title="${esc(k)}">${esc(k)}</span>
+        <span class="bar"><i style="width:${(v / m) * 100}%;background:${typeof cor === "function" ? cor(k) : cor || "var(--ng-teal)"}"></i></span>
+        <span class="bar-val">${fmt(v)}${total ? `<small> ${pct(v, total)}%</small>` : ""}</span>
+      </button>`).join("")}</div>`;
+  }
+  const ligarBarras = (sel, fn) => $$(`${sel} .bar-row.click`).forEach((b) => (b.onclick = () => fn(b.dataset.k)));
+
+  // ---------- render: aba chamados ----------
+  let pagina = 0;
+  const POR_PAGINA = 25;
+
+  function render() {
+    renderChips();
+    const L = filtrados();
+    const chamados = new Map();
+    L.forEach((i) => { if (!chamados.has(i.id)) chamados.set(i.id, []); chamados.get(i.id).push(i); });
+    const unidades = new Set(L.filter((i) => i.uid).map((i) => i.uid));
+    const pend = L.filter((i) => grupoStatus(i.st) === "pendente");
+    const unidPend = new Set(pend.filter((i) => i.uid).map((i) => i.uid));
+    const tAval = media(L.filter((i) => i.da && i.dav).map((i) => dias(i.da, i.dav)));
+    const comProc = L.filter((i) => i.pr);
+    const proc = comProc.filter((i) => i.pr === "Procedente").length;
+
+    // badge na barra lateral: itens pendentes (sem filtro)
+    const pendTotal = itens.filter((i) => grupoStatus(i.st) === "pendente").length;
+    const b = $("#nav-at-badge"); b.hidden = !pendTotal; b.textContent = pendTotal; b.title = `${pendTotal} itens pendentes`;
+
+    // ----- indicadores (unidade principal = chamado; gravidade é do chamado) -----
+    const nCh = chamados.size;
+    const lista = [...chamados.values()];
+    const diasAbertura = new Set(L.map((i) => i.da).filter(Boolean)).size;
+    const porGv = contar(lista, (l) => l[0].gv);
+    const chPorCat = new Map();
+    lista.forEach((l) => new Set(l.map((i) => i.cat)).forEach((c) => chPorCat.set(c, (chPorCat.get(c) || 0) + 1)));
+    const top3 = [...chPorCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const top3Set = new Set(top3.map((t) => t[0]));
+    const chTop3 = lista.filter((l) => l.some((i) => top3Set.has(i.cat))).length; // chamados distintos
+    const chPorUnid = contar(lista.filter((l) => l[0].uid), (l) => l[0].uid);
+    const reinc = chPorUnid.filter(([, n]) => n > 1);
+    const periodo = diasAbertura ? `${br(L.reduce((m, i) => (i.da && i.da < m ? i.da : m), "9999"))} a ${br(L.reduce((m, i) => (i.da && i.da > m ? i.da : m), ""))}` : "—";
+    $("#ind-periodo").textContent = `Chamados abertos de ${periodo}. Um chamado pode reunir vários itens (problemas).`;
+
+    $("#kpis").innerHTML =
+      kpi("Chamados", fmt(nCh), `${(L.length / (nCh || 1)).toFixed(2).replace(".", ",")} itens por chamado`) +
+      kpi("Itens reportados", fmt(L.length), "problemas relatados") +
+      kpi("Unidades com chamado", fmt(unidades.size), `de 396 unidades (${pct(unidades.size, 396)}%)`) +
+      kpi("Chamados por dia com abertura", diasAbertura ? (nCh / diasAbertura).toFixed(1).replace(".", ",") : "—", `${fmt(diasAbertura)} dias com abertura`);
+    const kpiPct = (valor, total, label, cor) => `<div class="kpi kpi-pct"><div class="value">${total ? (100 * valor / total).toFixed(1).replace(".", ",") : "0"}%</div>
+      <div class="label">${label} · ${fmt(valor)} de ${fmt(total)} chamados</div><div class="kbar"><i style="width:${total ? (100 * valor) / total : 0}%;background:${cor}"></i></div></div>`;
+    $("#kpis-pct").innerHTML =
+      porGv.sort((a, b) => a[0].localeCompare(b[0])).map(([g, n]) => kpiPct(n, nCh, `gravidade ${g.replace(" (mais urgente)", "")}`, corGv(g))).join("") +
+      kpiPct(chTop3, nCh, `nas 3 maiores categorias`, "var(--vm-gold)").replace("</div><div class=\"kbar\">", `<br><small>${top3.map((t) => esc(t[0])).join(", ")}</small></div><div class="kbar">`) +
+      kpiPct(reinc.reduce((s, [, n]) => s + n, 0), nCh, `em unidades reincidentes (${fmt(reinc.length)} com 2+ chamados)`, "var(--ng-orange)");
+    $("#kpis-op").innerHTML =
+      `<span><b>${fmt(pend.length)}</b> itens pendentes (Inserido/Avaliado) em ${fmt(unidPend.size)} unidades</span>` +
+      `<span><b>${ag ? fmt(ag.total) : "—"}</b> aguardando agendamento${ag ? ` · ${fmt(ag.atrasados)} com prazo vencido` : " (extranet não conectada)"}</span>` +
+      `<span><b>${tAval == null ? "—" : tAval.toFixed(1).replace(".", ",") + " d"}</b> até a avaliação${comProc.length ? ` · ${pct(proc, comProc.length)}% procedentes` : ""}</span>`;
+
+    // evolução diária
+    const porDia = new Map(); L.forEach((i) => i.da && porDia.set(i.da, (porDia.get(i.da) || 0) + 1));
+    const diasOrd = [...porDia.keys()].sort();
+    if (diasOrd.length) {
+      const ini = diasOrd[0], fim = diasOrd[diasOrd.length - 1], serie = [];
+      for (let d = new Date(ini + "T12:00"); d <= new Date(fim + "T12:00"); d.setDate(d.getDate() + 1)) { const k = d.toISOString().slice(0, 10); serie.push([k, porDia.get(k) || 0]); }
+      const mx = Math.max(...serie.map((s) => s[1]));
+      $("#g-dia").innerHTML = `<div class="colunas" style="--n:${serie.length}">${serie.map(([k, v]) => `
+        <button class="col ${F.dia === k ? "on" : ""}" data-k="${k}" title="${br(k)}: ${v} itens" ${v ? "" : "disabled"}>
+          <span class="col-v">${v || ""}</span><i style="height:${mx ? (v / mx) * 100 : 0}%"></i><span class="col-d">${k.slice(8)}/${k.slice(5, 7)}</span>
+        </button>`).join("")}</div>`;
+      $$("#g-dia .col").forEach((c) => (c.onclick = () => setF("dia", c.dataset.k)));
+    } else $("#g-dia").innerHTML = `<p class="empty">Sem dados com esses filtros.</p>`;
+
+    $("#g-status").innerHTML = barras(contar(L, (i) => i.st), { cor: (k) => COR_GRUPO[grupoStatus(k)], onClick: true, ativo: F.st, total: L.length });
+    ligarBarras("#g-status", (k) => setF("st", k));
+    renderCategorias(L, lista);
+    $("#g-gv").innerHTML = barras(porGv, { cor: corGv, onClick: true, ativo: F.gv, total: nCh });
+    ligarBarras("#g-gv", (k) => setF("gv", k));
+
+    // tempo por etapa (chamado, não item)
+    const cs = [...chamados.values()].map((l) => l[0]);
+    const etapas = [
+      ["Abertura → avaliação", cs.filter((c) => c.da && c.dav).map((c) => dias(c.da, c.dav))],
+      ["Avaliação → término", cs.filter((c) => c.dav && c.dte).map((c) => dias(c.dav, c.dte))],
+      ["Abertura → término", cs.filter((c) => c.da && c.dte).map((c) => dias(c.da, c.dte))],
+      ["Em aberto há (pendentes)", cs.filter((c) => c.da && grupoStatus(c.st) !== "encerrado").map((c) => dias(c.da, hoje))],
+    ];
+    $("#g-tempo").innerHTML = `<dl class="tempos">${etapas.map(([n, l]) => `<div><dt>${n}</dt><dd>${l.length ? media(l).toFixed(1) + " d" : "—"}<small>${l.length ? fmt(l.length) + " chamados" : "nenhum ainda"}</small></dd></div>`).join("")}</dl>`;
+
+    // unidades
+    const porUnid = contar(L.filter((i) => i.uid), (i) => i.uid).slice(0, 12);
+    const semUnid = L.filter((i) => !i.uid).length;
+    $("#unid-sub").textContent = `Clique para filtrar.${semUnid ? ` ${fmt(semUnid)} itens vieram sem unidade na fonte.` : ""}`;
+    $("#g-unid").innerHTML = barras(porUnid.map(([k, v]) => [k, v]), { onClick: true, ativo: F.uid, cor: (k) => (L.some((i) => i.uid === k && grupoStatus(i.st) === "pendente") ? "var(--ng-orange)" : "var(--ng-teal)") })
+      .replace(/<span class="bar-lbl" title="([^"]*)">[^<]*<\/span>/g, (m, k) => `<span class="bar-lbl">${esc(unidadeDe({ uid: k }).label)}</span>`);
+    ligarBarras("#g-unid", (k) => setF("uid", k));
+
+    renderMapaEstado(L);
+    renderAgendamento();
+    renderTabela(L);
+  }
+
+  // ---------- chamados por categoria (toggle chamados/itens, empilhado por gravidade) ----------
+  function corGv(g) { return g.startsWith("1") ? "var(--vm-red)" : g === "2" ? "var(--ng-orange)" : g === "3" ? "var(--vm-gold)" : "#9aa8a5"; }
+  let modoCat = "chamados", catAberta = null;
+  $$("#cat-modo button").forEach((b) => (b.onclick = () => { modoCat = b.dataset.m; $$("#cat-modo button").forEach((x) => x.classList.toggle("active", x === b)); render(); }));
+  function renderCategorias(L, lista) {
+    const porCh = modoCat === "chamados";
+    const linhas = new Map(); // cat -> {total, gv:{}}
+    const somar = (cat, gv) => { const r = linhas.get(cat) || { total: 0, gv: {} }; r.total++; r.gv[gv] = (r.gv[gv] || 0) + 1; linhas.set(cat, r); };
+    if (porCh) lista.forEach((l) => new Set(l.map((i) => i.cat)).forEach((c) => somar(c, l[0].gv)));
+    else L.forEach((i) => somar(i.cat, i.gv));
+    const total = porCh ? lista.length : L.length;
+    const ord = [...linhas.entries()].sort((a, b) => b[1].total - a[1].total);
+    const max = ord[0]?.[1].total || 1;
+    const gvs = [...new Set(L.map((i) => i.gv))].sort();
+    $("#cat-leg").innerHTML = gvs.map((g) => `<span><i class="sw" style="background:${corGv(g)}"></i>Gravidade ${esc(g.replace(" (mais urgente)", ""))}</span>`).join("");
+    if (!ord.length) { $("#g-cat").innerHTML = `<p class="empty">Sem dados com esses filtros.</p>`; return; }
+    $("#g-cat").innerHTML = `<div class="cat-tab"><div class="cat-cab"><span>Categoria</span><span></span><span class="num">Qtde.</span><span class="num">% total</span></div>
+      ${ord.map(([c, r]) => {
+        const aberta = catAberta === c;
+        let det = "";
+        if (aberta) {
+          const fonte = L.filter((i) => i.cat === c);
+          const probs = porCh
+            ? contar([...new Map(fonte.map((i) => [i.id + "|" + (i.det || "—"), i])).values()], (i) => i.det || "Sem detalhe")
+            : contar(fonte, (i) => i.det || "Sem detalhe");
+          det = `<div class="cat-det"><div class="cat-det-cab"><span>Problemas relatados em <b>${esc(c)}</b> · por ${porCh ? "chamado" : "item"} · % sobre ${fmt(r.total)}</span>
+              <button class="btn ghost sm" data-filtrar="${esc(c)}">${F.cat === c ? "Remover filtro" : "Filtrar a tela por esta categoria"}</button></div>
+            ${barras(probs, { total: r.total, cor: "var(--ng-teal)" })}</div>`;
+        }
+        return `<button class="cat-row ${aberta ? "on" : ""} ${F.cat === c ? "filtro" : ""}" data-cat="${esc(c)}">
+            <span class="cat-nome"><i class="seta">${aberta ? "▾" : "▸"}</i>${esc(c)}</span>
+            <span class="cat-bar" style="width:${(r.total / max) * 100}%">${gvs.filter((g) => r.gv[g]).map((g) => `<i style="flex:${r.gv[g]};background:${corGv(g)}" title="Gravidade ${esc(g)}: ${r.gv[g]}"></i>`).join("")}</span>
+            <span class="num"><b>${fmt(r.total)}</b></span><span class="num muted">${(100 * r.total / total).toFixed(1).replace(".", ",")}%</span>
+          </button>${det}`;
+      }).join("")}</div>`;
+    $$("#g-cat .cat-row").forEach((b) => (b.onclick = () => { catAberta = catAberta === b.dataset.cat ? null : b.dataset.cat; renderCategorias(L, lista); }));
+    $$("#g-cat [data-filtrar]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setF("cat", b.dataset.filtrar); }));
+  }
+
+  // ---------- tabela ----------
+  function renderTabela(L) {
+    const ord = [...L].sort((a, b) => (b.da || "").localeCompare(a.da || "") || b.id.localeCompare(a.id));
+    const paginas = Math.max(1, Math.ceil(ord.length / POR_PAGINA));
+    pagina = Math.min(pagina, paginas - 1);
+    const vis = ord.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
+    $("#tab-sub").textContent = `${fmt(ord.length)} itens, mais recentes primeiro. Clique numa linha para ver o histórico do chamado.`;
+    const badge = (s) => `<span class="badge ${{ pendente: "b-orange", andamento: "b-gold", encerrado: "b-teal" }[grupoStatus(s)]}">${esc(s)}</span>`;
+    $("#tabela").innerHTML = `<thead><tr><th>Chamado</th><th>Abertura</th><th>Unidade</th><th>Tipo</th><th>Categoria</th><th>Problema</th><th>Gravidade</th><th>Status</th><th class="num">Dias</th></tr></thead>
+      <tbody>${vis.map((i) => `<tr data-id="${esc(i.id)}">
+        <td class="mono"><b>${esc(i.id)}</b></td><td class="mono">${br(i.da)}</td><td>${esc(unidadeDe(i).label)}</td>
+        <td>${esc(i.tc)}</td><td>${esc(i.cat)}</td><td class="desc">${esc(i.det || i.pb)}</td>
+        <td>${i.gv.startsWith("1") ? `<span class="badge b-red">1</span>` : esc(i.gv)}</td><td>${badge(i.st)}</td>
+        <td class="num mono">${i.da ? dias(i.da, i.dte || hoje) : "—"}</td></tr>`).join("") || `<tr><td colspan="9" class="empty">Nenhum item com esses filtros.</td></tr>`}</tbody>`;
+    $$("#tabela tbody tr[data-id]").forEach((tr) => (tr.onclick = () => abrirHistorico(tr, tr.dataset.id)));
+    $("#pager").innerHTML = paginas > 1 ? `<button class="btn ghost sm" data-p="-1" ${pagina ? "" : "disabled"}>‹ Anterior</button><span>Página ${pagina + 1} de ${paginas}</span><button class="btn ghost sm" data-p="1" ${pagina < paginas - 1 ? "" : "disabled"}>Próxima ›</button>` : "";
+    $$("#pager [data-p]").forEach((b) => (b.onclick = () => { pagina += +b.dataset.p; renderTabela(filtrados()); }));
+  }
+
+  function abrirHistorico(tr, id) {
+    const aberto = tr.nextElementSibling?.classList.contains("hist");
+    $$("#tabela tr.hist").forEach((x) => x.remove());
+    $$("#tabela tr.sel").forEach((x) => x.classList.remove("sel"));
+    if (aberto) return;
+    tr.classList.add("sel");
+    const h = hist[id], doCham = itens.filter((i) => i.id === id);
+    const ev = h?.ev?.length ? h.ev.map(([d, s, u]) => `<li><b>${esc(s)}</b><span>${br(d)}${u ? " · " + esc(u) : ""}</span></li>`).join("") : `<li class="muted">A fonte ainda não registrou mudanças de status para este chamado.</li>`;
+    tr.insertAdjacentHTML("afterend", `<tr class="hist"><td colspan="9"><div class="hist-box">
+      <div><h3>Histórico do chamado ${esc(id)}</h3><ol class="linha-tempo">${ev}</ol></div>
+      <div><h3>Itens deste chamado (${doCham.length})</h3><ul class="itens-cham">${doCham.map((i) => `<li>${esc(i.pb)} <span class="muted">· ${esc(i.st)}</span></li>`).join("")}</ul>
+      <p class="muted small">Avaliação: ${br(doCham[0].dav)} · Término: ${br(doCham[0].dte)} · Procedente: ${esc(doCham[0].pr || "não avaliado")}</p></div>
+    </div></td></tr>`);
+  }
+
+  // ---------- agendamento (extranet) ----------
+  function renderAgendamento() {
+    const el = $("#agendamento");
+    if (!ag) {
+      el.innerHTML = `<div class="empty-state">A extranet ainda não foi conectada. Para trazer estes chamados, rode uma vez <code>npm run login-extranet</code>, faça login na janela que abrir e depois <code>npm run atualizar</code>.</div>`;
+      return;
+    }
+    if (!ag.itens.length) { el.innerHTML = `<p class="empty">Nenhum chamado do Nassau Garden aguardando agendamento (atualizado em ${quando(ag.atualizado_em)}).</p>`; return; }
+    el.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Chamado</th><th>Unidade</th><th>Solicitante</th><th>Abertura</th><th>Prazo</th><th>Status</th></tr></thead><tbody>${ag.itens.map((i) => `
+      <tr><td class="mono"><b>${esc(i.numero)}</b></td><td>${esc(i.unidade)}</td><td>${esc(i.solicitante || "—")}</td><td class="mono">${br(i.abertura)}</td>
+      <td class="mono ${i.prazo && i.prazo < hoje ? "late" : ""}">${br(i.prazo)}</td><td>${esc(i.status)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  // ---------- exportar ----------
+  $("#btn-csv").onclick = () => {
+    const cols = [["Chamado", (i) => i.id], ["Abertura", (i) => i.da], ["Unidade", (i) => unidadeDe(i).label], ["Tipo de chamado", (i) => i.tc], ["Categoria", (i) => i.cat], ["Problema", (i) => i.pb],
+      ["Gravidade", (i) => i.gv], ["Status", (i) => i.st], ["Procedente", (i) => i.pr], ["Avaliação", (i) => i.dav], ["Término", (i) => i.dte], ["Avaliação do cliente", (i) => i.ac]];
+    const cel = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [cols.map((c) => cel(c[0])).join(";"), ...filtrados().map((i) => cols.map(([, f]) => cel(f(i))).join(";"))].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `assistencia-tecnica-nassau-garden-${hoje}.csv`; a.click();
+  };
+
+  // ---------- mapa ----------
+  let svgEl = null, baseVB = null, vb = null;
+  const TORRES = { A: "#c1", B: "#c2" };
+  function montarMapa() {
+    const mapas = window.NG_MAPAS || {}, chaves = Object.keys(mapas);
+    const sel = $("#mapa-sel");
+    sel.innerHTML = chaves.map((k) => `<option value="${k}">${esc(mapas[k].titulo)}</option>`).join("");
+    sel.onchange = () => desenhar(sel.value);
+    if (chaves.length) desenhar(chaves[0]); else $("#mapa").innerHTML = `<p class="empty">Nenhum mapa em assets/mapas.</p>`;
+    ligarPanZoom();
+  }
+  function desenhar(k) {
+    $("#mapa").innerHTML = window.NG_MAPAS[k].svg;
+    svgEl = $("#mapa svg");
+    svgEl.removeAttribute("width"); svgEl.removeAttribute("height");
+    const v = svgEl.viewBox.baseVal; baseVB = [v.x, v.y, v.width, v.height]; vb = [...baseVB]; aplicarVB();
+    Object.entries(TORRES).forEach(([t, s]) => { const el = $(s, svgEl); if (el) { el.classList.add("zona"); el.dataset.torre = t; } });
+    svgEl.insertAdjacentHTML("beforeend", `<g id="marcadores"></g>`);
+    renderMapaEstado(filtrados());
+  }
+  function renderMapaEstado(L) {
+    const vinculados = Object.keys(vinc.unidades || {}).length;
+    const comUid = new Set(L.filter((i) => i.uid).map((i) => i.uid));
+    const mapeadas = [...comUid].filter((u) => vinc.unidades?.[u]).length;
+    $("#mapa-sub").innerHTML = vinculados
+      ? `${fmt(mapeadas)} de ${fmt(comUid.size)} unidades com chamado já estão vinculadas a torre/apartamento.`
+      : `<span class="alerta-txt">As fontes ainda não dizem a torre e o apartamento de cada unidade (só um id interno). Preencha <code>data/raw/unidades_nassau.json</code> para os chamados aparecerem nas torres.</span>`;
+    if (!svgEl) return;
+    const g = $("#marcadores", svgEl); g.innerHTML = "";
+    for (const [t, s] of Object.entries(TORRES)) {
+      const el = $(s, svgEl); if (!el) continue;
+      const pend = L.filter((i) => grupoStatus(i.st) === "pendente" && unidadeDe(i).torre === t);
+      el.classList.toggle("z1", pend.length > 0);
+      if (pend.length) {
+        const bb = el.getBBox();
+        g.insertAdjacentHTML("beforeend", `<g class="marcador" transform="translate(${bb.x + bb.width / 2},${bb.y + bb.height / 2 + 60})"><circle r="56" fill="#ff7700"/><text>${pend.length}</text></g>`);
+      }
+    }
+  }
+  function aplicarVB() { svgEl?.setAttribute("viewBox", vb.join(" ")); }
+  function ligarPanZoom() {
+    const box = $("#mapa"); let ini = null;
+    const escala = () => { const r = box.getBoundingClientRect(); return Math.max(vb[2] / r.width, vb[3] / r.height); };
+    const zoom = (f, cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2) => {
+      const w = Math.min(baseVB[2] * 1.2, Math.max(baseVB[2] / 12, vb[2] * f)), k = w / vb[2];
+      vb = [cx - (cx - vb[0]) * k, cy - (cy - vb[1]) * k, vb[2] * k, vb[3] * k]; aplicarVB();
+    };
+    box.addEventListener("wheel", (e) => {
+      e.preventDefault(); const r = box.getBoundingClientRect(), s = escala();
+      const offX = (r.width * s - vb[2]) / 2, offY = (r.height * s - vb[3]) / 2;
+      zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, vb[0] - offX + (e.clientX - r.left) * s, vb[1] - offY + (e.clientY - r.top) * s);
+    }, { passive: false });
+    box.addEventListener("pointerdown", (e) => { ini = { x: e.clientX, y: e.clientY, vb: [...vb], s: escala() }; box.classList.add("arrastando"); });
+    window.addEventListener("pointermove", (e) => { if (!ini) return; vb = [ini.vb[0] - (e.clientX - ini.x) * ini.s, ini.vb[1] - (e.clientY - ini.y) * ini.s, vb[2], vb[3]]; aplicarVB(); });
+    window.addEventListener("pointerup", () => { ini = null; box.classList.remove("arrastando"); });
+    $$("[data-zoom]").forEach((b) => (b.onclick = () => (b.dataset.zoom === "fit" ? ((vb = [...baseVB]), aplicarVB()) : zoom(b.dataset.zoom === "in" ? 1 / 1.4 : 1.4))));
+  }
+
+  // ---------- aba NPS ----------
+  function renderNps() {
+    const el = $("#nps");
+    if (!nps) { el.innerHTML = `<div class="card empty-state">Os dados de NPS ainda não foram gerados. Rode <code>npm run atualizar</code>.</div>`; return; }
+    const P = nps.pesquisas.filter((p) => (!F.de || (p.data || p.prev) >= F.de) && (!F.ate || (p.data || p.prev) <= F.ate));
+    if (!nps.pesquisas.length) {
+      el.innerHTML = `<div class="card empty-state"><h2>Nenhuma pesquisa de NPS do Nassau Garden ainda</h2>
+        <p>As views de NPS do portal (atualizadas em ${quando(nps.atualizado_em)}) ainda não têm pesquisas deste empreendimento.<br>
+        As pesquisas são feitas 3 e 18 meses após a entrega. Quando aparecerem, esta aba mostra o NPS, as notas, o que os clientes citam e a tratativa dos detratores.</p></div>`;
+      return;
+    }
+    const R = P.filter((p) => p.nota != null);
+    const prom = R.filter((p) => p.nota >= 9).length, det = R.filter((p) => p.nota <= 6).length, neu = R.length - prom - det;
+    const score = R.length ? Math.round(((prom - det) / R.length) * 100) : null;
+    const dist = Array.from({ length: 11 }, (_, n) => [String(n), R.filter((p) => p.nota === n).length]);
+    const ids = new Set(P.map((p) => p.id));
+    const fb = nps.feedbacks.filter((f) => ids.has(f.id));
+    const ciclos = nps.ciclos.filter((c) => ids.has(c.id));
+    el.innerHTML = `<div class="kpis">
+        ${kpi("NPS", score ?? "—", `${fmt(R.length)} respostas`, score != null && score < 50 ? "warn" : "")}
+        ${kpi("Promotores (9-10)", fmt(prom), `${pct(prom, R.length)}%`)}
+        ${kpi("Neutros (7-8)", fmt(neu), `${pct(neu, R.length)}%`, "gold")}
+        ${kpi("Detratores (0-6)", fmt(det), `${pct(det, R.length)}%`, det ? "alert" : "")}
+        ${kpi("Pesquisas previstas", fmt(P.length), `${pct(R.length, P.length)}% respondidas`)}
+      </div>
+      <div class="grid-2-1">
+        <div class="card"><h2>Distribuição das notas</h2>${barras(dist, { max: Math.max(1, ...dist.map((d) => d[1])), cor: (k) => (+k >= 9 ? "var(--ng-teal)" : +k >= 7 ? "var(--vm-gold)" : "var(--vm-red)") })}</div>
+        <div class="card"><h2>O que os clientes citam</h2>
+          <h3 class="sub-h">Ressalvas</h3>${barras(contar(fb.filter((f) => f.tipo === "R"), (f) => f.fb).slice(0, 6), { cor: "var(--vm-red)" })}
+          <h3 class="sub-h">Elogios</h3>${barras(contar(fb.filter((f) => f.tipo === "E"), (f) => f.fb).slice(0, 6))}</div>
+      </div>
+      <div class="card"><h2>Detratores e tratativa</h2><div class="scroll-x"><table class="table"><thead><tr><th>Data</th><th>Unidade</th><th>Pesquisa</th><th class="num">Nota</th><th>Motivo</th><th>Status da tratativa</th><th>Responsável</th><th>Fechamento</th></tr></thead><tbody>
+        ${R.filter((p) => p.nota <= 6).map((p) => { const c = ciclos.find((x) => x.id === p.id); return `<tr><td class="mono">${br(p.data)}</td><td>${esc(p.un)}</td><td>${p.ponto ? p.ponto + " meses" : "—"}</td><td class="num"><span class="badge b-red">${p.nota}</span></td><td class="desc">${esc(p.motivo || "—")}</td><td>${esc(c?.status || "Sem ciclo")}</td><td>${esc(c?.resp || "—")}</td><td class="mono">${br(c?.data_fech)}</td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">Nenhum detrator no período.</td></tr>`}
+      </tbody></table></div></div>`;
+  }
+
+  // ---------- abas ----------
+  $$(".abas button").forEach((b) => (b.onclick = () => {
+    $$(".abas button").forEach((x) => x.classList.toggle("active", x === b));
+    const nps_ = b.dataset.aba === "nps";
+    $("#aba-chamados").hidden = nps_; $("#aba-nps").hidden = !nps_;
+    $$(".so-chamados").forEach((e) => (e.style.display = nps_ ? "none" : ""));
+    if (nps_) renderNps();
+  }));
+  ["#f-de", "#f-ate"].forEach((s) => $(s).addEventListener("input", () => !$("#aba-nps").hidden && renderNps()));
+
+  montarMapa();
+  render();
+})();

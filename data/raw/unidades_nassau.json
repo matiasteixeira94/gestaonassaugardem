@@ -1,0 +1,4 @@
+{
+  "_leia": "Vínculo entre o id da unidade nas fontes da Viana e Moura (coluna Casa_ID do CSV de chamados) e a unidade real do Nassau Garden. Preencha no formato \"233\": { \"torre\": \"A\", \"apto\": \"1203\" }. Enquanto estiver vazio, o mapa não consegue colocar os chamados nas torres.",
+  "unidades": {}
+}

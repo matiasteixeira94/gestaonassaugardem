@@ -1,0 +1,8 @@
+node_modules
+.claude
+.DS_Store
+Thumbs.db
+# sessão logada da extranet: equivale a estar logado na conta
+data/scripts/viana_extranet/sessao.json
+data/scripts/viana_extranet/dump_bruto.json
+.vercel

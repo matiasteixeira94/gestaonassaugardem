@@ -1,0 +1,7 @@
+node_modules
+.claude
+# scripts de extração e sessão da extranet não vão para o site
+data/scripts
+tools
+package-lock.json
+assets/mapas/terreo.svg
