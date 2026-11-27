@@ -140,21 +140,59 @@
     const periodo = diasAbertura ? `${br(L.reduce((m, i) => (i.da && i.da < m ? i.da : m), "9999"))} a ${br(L.reduce((m, i) => (i.da && i.da > m ? i.da : m), ""))}` : "—";
     $("#ind-periodo").textContent = `Chamados abertos de ${periodo}. Um chamado pode reunir vários itens (problemas).`;
 
-    $("#kpis").innerHTML =
-      kpi("Chamados", fmt(nCh), `${(L.length / (nCh || 1)).toFixed(2).replace(".", ",")} itens por chamado`) +
-      kpi("Itens reportados", fmt(L.length), "problemas relatados") +
-      kpi("Unidades com chamado", fmt(unidades.size), `de 396 unidades (${pct(unidades.size, 396)}%)`) +
-      kpi("Chamados por dia com abertura", diasAbertura ? (nCh / diasAbertura).toFixed(1).replace(".", ",") : "—", `${fmt(diasAbertura)} dias com abertura`);
-    const kpiPct = (valor, total, label, cor) => `<div class="kpi kpi-pct"><div class="value">${total ? (100 * valor / total).toFixed(1).replace(".", ",") : "0"}%</div>
-      <div class="label">${label} · ${fmt(valor)} de ${fmt(total)} chamados</div><div class="kbar"><i style="width:${total ? (100 * valor) / total : 0}%;background:${cor}"></i></div></div>`;
-    $("#kpis-pct").innerHTML =
-      porGv.sort((a, b) => a[0].localeCompare(b[0])).map(([g, n]) => kpiPct(n, nCh, `gravidade ${g.replace(" (mais urgente)", "")}`, corGv(g))).join("") +
-      kpiPct(chTop3, nCh, `nas 3 maiores categorias`, "var(--vm-gold)").replace("</div><div class=\"kbar\">", `<br><small>${top3.map((t) => esc(t[0])).join(", ")}</small></div><div class="kbar">`) +
-      kpiPct(reinc.reduce((s, [, n]) => s + n, 0), nCh, `em unidades reincidentes (${fmt(reinc.length)} com 2+ chamados)`, "var(--ng-orange)");
-    $("#kpis-op").innerHTML =
-      `<span><b>${fmt(pend.length)}</b> itens pendentes (Inserido/Avaliado) em ${fmt(unidPend.size)} unidades</span>` +
-      `<span><b>${ag ? fmt(ag.total) : "—"}</b> aguardando agendamento${ag ? ` · ${fmt(ag.atrasados)} com prazo vencido` : " (extranet não conectada)"}</span>` +
-      `<span><b>${tAval == null ? "—" : tAval.toFixed(1).replace(".", ",") + " d"}</b> até a avaliação${comProc.length ? ` · ${pct(proc, comProc.length)}% procedentes` : ""}</span>`;
+    // ----- painel de indicadores (cartão principal + concentração + números) -----
+    const dec = (n, c = 1) => n.toFixed(c).replace(".", ",");
+    const anel = (frac, cls) => {
+      const r = 52, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
+      return `<svg class="anel ${cls}" viewBox="0 0 128 128" aria-hidden="true"><circle class="anel-trilho" cx="64" cy="64" r="${r}"/>
+        <circle class="anel-valor" cx="64" cy="64" r="${r}" stroke-dasharray="${(f * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 64 64)"/>
+        <circle class="anel-ponta" cx="${(64 + r * Math.sin(2 * Math.PI * f)).toFixed(1)}" cy="${(64 - r * Math.cos(2 * Math.PI * f)).toFixed(1)}" r="6"/></svg>`;
+    };
+    const gvOrd = [...porGv].sort((a, b) => a[0].localeCompare(b[0]));
+    const n1 = gvOrd.find(([g]) => g.startsWith("1"))?.[1] || 0;
+    const f1 = nCh ? n1 / nCh : 0;
+    const chReinc = reinc.reduce((s, [, n]) => s + n, 0);
+    const fTop3 = nCh ? chTop3 / nCh : 0;
+    const corHero = (g) => (g.startsWith("1") ? "#fff8ec" : "rgba(255,255,255,.35)");
+    const tile = (rot, val, sub) => `<div class="tile"><span>${rot}</span><b>${val}</b><small>${sub}</small></div>`;
+    $("#ind-painel").innerHTML = `
+      <article class="hero">
+        <span class="hero-tag"><i></i>Assistência técnica · vertical</span>
+        <div class="hero-topo">
+          <div class="anel-box">${anel(f1, "claro")}<span class="anel-txt">${Math.round(f1 * 100)}%</span></div>
+          <div>
+            <h3 class="hero-num">${fmt(nCh)} <span>chamados</span></h3>
+            <p class="hero-sub">${fmt(n1)} de gravidade 1 (mais urgente) · ${fmt(L.length)} itens reportados</p>
+          </div>
+        </div>
+        <div class="hero-split">${gvOrd.map(([g, n]) => `<i style="flex:${n};background:${corHero(g)}" title="Gravidade ${esc(g)}: ${n}"></i>`).join("")}</div>
+        <div class="hero-leg">${gvOrd.map(([g, n]) => `<span><i style="background:${corHero(g)}"></i>Gravidade ${esc(g.replace(" (mais urgente)", ""))}: ${fmt(n)} (${dec(nCh ? (100 * n) / nCh : 0)}%)</span>`).join("")}</div>
+        <div class="hero-tiles">
+          ${tile("Itens por chamado", dec(L.length / (nCh || 1), 2), "problemas em cada chamado")}
+          ${tile("Chamados por dia", diasAbertura ? dec(nCh / diasAbertura) : "—", `${fmt(diasAbertura)} dias com abertura`)}
+          ${tile("Itens pendentes", fmt(pend.length), `Inserido ou Avaliado · ${fmt(unidPend.size)} unid.`)}
+        </div>
+        <a class="hero-link" href="#tabela">Ver chamado a chamado →</a>
+      </article>
+      <article class="sec">
+        <span class="sec-tag">Concentração dos problemas</span>
+        <div class="sec-topo">
+          <div class="anel-box">${anel(fTop3, "escuro")}<span class="anel-txt">${Math.round(fTop3 * 100)}%</span></div>
+          <div><h3>3 maiores categorias</h3><p>${fmt(chTop3)} de ${fmt(nCh)} chamados</p></div>
+        </div>
+        <div class="sec-chips">${top3.map(([c, n]) => `<button class="sec-chip" data-cat="${esc(c)}" title="Filtrar por ${esc(c)}">${esc(c)} <b>${fmt(n)}</b></button>`).join("")}</div>
+        <div class="sec-tiles">
+          ${tile("Unidades reincidentes", fmt(reinc.length), "com 2 ou mais chamados")}
+          ${tile("Chamados delas", `${dec(nCh ? (100 * chReinc) / nCh : 0)}%`, `${fmt(chReinc)} de ${fmt(nCh)}`)}
+        </div>
+      </article>
+      <div class="stats">
+        <div><span>Unidades com chamado</span><b>${fmt(unidades.size)} <small>de 396</small></b><em>${pct(unidades.size, 396)}% das unidades</em></div>
+        <div><span>Itens reportados</span><b>${fmt(L.length)}</b><em>${fmt(L.filter((i) => !i.uid).length)} sem unidade na fonte</em></div>
+        <div><span>Aguardando agendamento</span><b>${ag ? fmt(ag.total) : "—"}</b><em>${ag ? `${fmt(ag.atrasados)} com prazo vencido` : "extranet ainda não conectada"}</em></div>
+        <div><span>Tempo até a avaliação</span><b>${tAval == null ? "—" : dec(tAval) + " <small>dias</small>"}</b><em>${comProc.length ? `${pct(proc, comProc.length)}% procedentes` : "nenhum item avaliado ainda"}</em></div>
+      </div>`;
+    $$("#ind-painel .sec-chip").forEach((c) => (c.onclick = () => setF("cat", c.dataset.cat)));
 
     // evolução diária
     const porDia = new Map(); L.forEach((i) => i.da && porDia.set(i.da, (porDia.get(i.da) || 0) + 1));
