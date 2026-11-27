@@ -279,6 +279,14 @@
 
   // ---------- prédio esquemático (2 torres · térreo + 17 · 11 aptos por andar) ----------
   const ANDARES = 17, APTOS = 11;
+  // "Na esteira" = apto com chamado ainda pendente (Inserido/Avaliado), mesmo
+  // critério do matiasdev; "Acumulado" = apto que já teve algum chamado.
+  let modoPredio = "esteira";
+  $$("#predio-modo button").forEach((b) => (b.onclick = () => {
+    modoPredio = b.dataset.modo;
+    $$("#predio-modo button").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-pressed", x === b); });
+    renderPredio(filtrados());
+  }));
   // "1203" -> andar 12, final 3 · "T05" / "005" / "05" -> térreo, final 5
   function posApto(apto) {
     const s = String(apto ?? "").trim().toUpperCase();
@@ -300,7 +308,7 @@
       celulas.set(`${String(v.torre).toUpperCase()}|${p.andar}|${p.fim}`, { uid, its });
     }
     $("#predio-sub").innerHTML = celulas.size
-      ? `${fmt(celulas.size)} unidades com chamado posicionadas${semVinculo ? ` · ${fmt(semVinculo)} ainda sem torre/apartamento` : ""}. Clique num apartamento para filtrar a tela.`
+      ? `${modoPredio === "esteira" ? "Na esteira: apartamentos com chamado pendente (Inserido ou Avaliado), número = chamados pendentes." : "Acumulado: apartamentos que já tiveram chamado, número = total de chamados."}${semVinculo ? ` ${fmt(semVinculo)} unidades ainda sem torre/apartamento.` : ""} Clique num apartamento para filtrar a tela.`
       : `<span class="alerta-txt">Esquema com térreo + 17 pavimentos e 11 apartamentos por andar. As ${fmt(semVinculo)} unidades com chamado ainda não estão ligadas a torre/apartamento: preencha <code>data/raw/unidades_nassau.json</code> (ex.: <code>"233": { "torre": "A", "apto": "1203" }</code>) e elas aparecem aqui.</span>`;
     const torre = (t) => {
       let linhas = "", totT = 0, pendT = 0;
@@ -311,16 +319,31 @@
           if (!c) { cels += `<span class="apto" title="Torre ${t} · Apto ${r}: sem chamado"></span>`; continue; }
           const ch = new Set(c.its.map((i) => i.id)).size;
           const pend = c.its.filter((i) => grupoStatus(i.st) === "pendente");
-          const cls = pend.some((i) => i.gv.startsWith("1")) ? "g1" : pend.length ? "pend" : "ok";
-          totA += ch; totT += ch; if (pend.length) pendT++;
-          cels += `<button class="apto ${cls} ${F.uid === c.uid ? "sel" : ""}" data-uid="${esc(c.uid)}" title="Torre ${t} · Apto ${r}: ${ch} chamado(s), ${pend.length} item(ns) pendente(s)">${ch}</button>`;
+          const chPend = new Set(pend.map((i) => i.id)).size;
+          let n, cls;
+          if (modoPredio === "esteira") {
+            if (!chPend) { cels += `<span class="apto" title="Torre ${t} · Apto ${r}: sem chamado pendente (${ch} no acumulado)"></span>`; continue; }
+            n = chPend; cls = pend.some((i) => i.gv.startsWith("1")) ? "g1" : "pend";
+          } else {
+            n = ch; cls = ch >= 4 ? "ac3" : ch >= 2 ? "ac2" : "ac1";
+          }
+          totA += n; totT += n; pendT++;
+          cels += `<button class="apto ${cls} ${F.uid === c.uid ? "sel" : ""}" data-uid="${esc(c.uid)}" title="Torre ${t} · Apto ${r}: ${ch} chamado(s) no acumulado, ${chPend} pendente(s)">${n}</button>`;
         }
         linhas += `<div class="andar"><span class="andar-n">${a === 0 ? "Térreo" : a + "º"}</span>${cels}<span class="andar-t">${totA || ""}</span></div>`;
       }
       const cab = `<div class="andar cab"><span class="andar-n"></span>${Array.from({ length: APTOS }, (_, i) => `<span>${String(i + 1).padStart(2, "0")}</span>`).join("")}<span class="andar-t">Σ</span></div>`;
-      return `<div class="predio-torre"><div class="predio-tit"><b>Torre ${t}</b><span>${fmt(totT)} chamados · ${fmt(pendT)} aptos com pendência</span></div>
+      const pl = (n, um, varios) => `${fmt(n)} ${n === 1 ? um : varios}`;
+      const resumo = modoPredio === "esteira"
+        ? `${pl(pendT, "apto", "aptos")} na esteira · ${pl(totT, "chamado pendente", "chamados pendentes")}`
+        : `${pl(pendT, "apto", "aptos")} com chamado · ${pl(totT, "chamado", "chamados")} no acumulado`;
+      return `<div class="predio-torre"><div class="predio-tit"><b>Torre ${t}</b><span>${resumo}</span></div>
         <div class="predio-corpo"><div class="coberta"></div>${cab}${linhas}<div class="chao"></div></div></div>`;
     };
+    const sw = (cor, txt, borda = "") => `<span><i class="sw" style="background:${cor};${borda}"></i>${txt}</span>`;
+    $("#predio-leg").innerHTML = (modoPredio === "esteira"
+      ? [sw("#fff", "Sem pendência", "border:1px solid #d8e0de"), sw("var(--vm-gold)", "Pendente"), sw("var(--vm-red)", "Pendente com gravidade 1")]
+      : [sw("#fff", "Nunca teve chamado", "border:1px solid #d8e0de"), sw("#a8e0da", "1 chamado"), sw("#3fb8ad", "2 a 3"), sw("#016354", "4 ou mais")]).join("");
     $("#predios").innerHTML = torre("A") + torre("B");
     $$("#predios .apto[data-uid]").forEach((b) => (b.onclick = () => setF("uid", b.dataset.uid)));
   }

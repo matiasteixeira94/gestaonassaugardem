@@ -547,3 +547,7 @@ button.apto:hover { outline: 2px solid var(--ng-dark); outline-offset: 1px; }
 .v3d-camadas { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
 .v3d-chip { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--ng-dark); background: #eaf5f3; border: 1px solid #c9e6e1; padding: 4px 10px; border-radius: 99px; cursor: pointer; }
 .v3d-chip input { accent-color: var(--ng-teal); margin: 0; }
+.predio-leg { justify-content: flex-start; margin: -4px 0 10px; }
+.apto.ac1 { background: #a8e0da; color: var(--ng-dark); }
+.apto.ac2 { background: #3fb8ad; }
+.apto.ac3 { background: #016354; }
