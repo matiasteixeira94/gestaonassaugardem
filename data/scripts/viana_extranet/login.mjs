@@ -1,4 +1,5 @@
 // login.mjs
+// Usa o Google Chrome instalado (channel "chrome"), sem precisar baixar o Chromium do Playwright.
 //
 // Rode este script UMA VEZ (e sempre que a sessão expirar) pra logar
 // manualmente na extranet e salvar os cookies de sessão em sessao.json.
@@ -11,7 +12,7 @@ import { chromium } from "playwright";
 import { BASE_URL, SESSION_FILE, URL_GESTAO_AGENDAMENTO } from "./cliente.mjs";
 
 console.log("Abrindo o navegador...");
-const browser = await chromium.launch({ headless: false });
+const browser = await chromium.launch({ headless: false, channel: "chrome" });
 const context = await browser.newContext();
 const page = await context.newPage();
 await page.goto(BASE_URL);

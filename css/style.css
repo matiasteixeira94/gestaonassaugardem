@@ -500,3 +500,38 @@ body.sb-mini svg.sb-simbolo { display: block; }
   .stats { grid-template-columns: 1fr 1fr; }
   .hero-tiles { grid-template-columns: 1fr 1fr; }
 }
+
+/* Chamados por categoria: lista com rolagem própria (cabeçalho fixo) */
+#g-cat .cat-tab { max-height: 430px; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #9fd6cf #eef4f2; }
+#g-cat .cat-tab::-webkit-scrollbar { width: 8px; }
+#g-cat .cat-tab::-webkit-scrollbar-track { background: #eef4f2; border-radius: 99px; }
+#g-cat .cat-tab::-webkit-scrollbar-thumb { background: #9fd6cf; border-radius: 99px; }
+#g-cat .cat-cab { position: sticky; top: 0; z-index: 1; background: #fff; padding-top: 4px; }
+
+/* ---------- Prédio esquemático ---------- */
+.predio-leg { flex-wrap: wrap; justify-content: flex-end; font-size: .78rem; }
+.predios { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 6px; }
+.predio-tit { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.predio-tit b { font-size: 1.05rem; color: var(--ng-dark); }
+.predio-tit span { font-size: .8rem; color: var(--muted); }
+.predio-corpo {
+  position: relative; padding: 0 12px 0; border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #f6f9f8 0%, #edf3f1 100%); border: 1px solid #d6e2df; border-bottom: 0;
+}
+.coberta { height: 10px; margin: 0 -12px 8px; border-radius: 10px 10px 0 0; background: linear-gradient(90deg, var(--ng-dark), var(--ng-teal)); }
+.chao { height: 8px; margin: 8px -24px 0; border-radius: 4px; background: repeating-linear-gradient(90deg, #b9c4c1 0 14px, #a7b3b0 14px 28px); }
+.andar { display: grid; grid-template-columns: 46px repeat(11, minmax(0, 1fr)) 28px; gap: 3px; align-items: center; margin-bottom: 3px; }
+.andar.cab span { font-size: .64rem; color: var(--muted); text-align: center; }
+.andar-n { font-size: .7rem; font-weight: 600; color: var(--muted); text-align: right; padding-right: 4px; }
+.andar-t { font-size: .7rem; font-weight: 700; color: var(--ng-dark); text-align: center; }
+.apto {
+  height: 20px; border-radius: 3px; border: 1px solid #d8e0de; background: #fff; padding: 0;
+  font: inherit; font-size: .66rem; font-weight: 700; color: #fff; display: grid; place-items: center;
+}
+button.apto { cursor: pointer; border-color: transparent; }
+button.apto:hover { outline: 2px solid var(--ng-dark); outline-offset: 1px; }
+.apto.ok { background: #9fdcd6; color: var(--ng-dark); }
+.apto.pend { background: var(--vm-gold); }
+.apto.g1 { background: var(--vm-red); }
+.apto.sel { outline: 3px solid var(--ng-orange); outline-offset: 1px; }
+@media (max-width: 1100px) { .predios { grid-template-columns: 1fr; } }

@@ -42,7 +42,7 @@ export async function abrirSessao({ headless = true } = {}) {
         "Rode primeiro: node data/scripts/viana_extranet/login.mjs"
     );
   }
-  const browser = await chromium.launch({ headless });
+  const browser = await chromium.launch({ headless, channel: "chrome" });
   const context = await browser.newContext({ storageState: SESSION_FILE });
   const page = await context.newPage();
   return { browser, context, page };
@@ -111,7 +111,7 @@ async function irParaProximaPagina(page) {
  * as páginas.
  */
 export async function listarChamadosAgendamento({ headless = true, maxPaginas = 60 } = {}) {
-  const { browser, page } = await abrirSessao({ headless });
+  const { browser, context, page } = await abrirSessao({ headless });
   const chamados = [];
 
   try {
@@ -131,6 +131,9 @@ export async function listarChamadosAgendamento({ headless = true, maxPaginas = 
       const avancou = await irParaProximaPagina(page);
       if (!avancou) break;
     }
+    // A extranet renova o cookie de sessão a cada acesso: sem regravar aqui,
+    // a próxima execução usa o cookie antigo e cai na tela de login.
+    await context.storageState({ path: SESSION_FILE });
   } finally {
     await browser.close();
   }

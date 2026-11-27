@@ -233,6 +233,7 @@
     ligarBarras("#g-unid", (k) => setF("uid", k));
 
     renderMapaEstado(L);
+    renderPredio(L);
     renderAgendamento();
     renderTabela(L);
   }
@@ -274,6 +275,54 @@
       }).join("")}</div>`;
     $$("#g-cat .cat-row").forEach((b) => (b.onclick = () => { catAberta = catAberta === b.dataset.cat ? null : b.dataset.cat; renderCategorias(L, lista); }));
     $$("#g-cat [data-filtrar]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setF("cat", b.dataset.filtrar); }));
+  }
+
+  // ---------- prédio esquemático (2 torres · térreo + 17 · 11 aptos por andar) ----------
+  const ANDARES = 17, APTOS = 11;
+  // "1203" -> andar 12, final 3 · "T05" / "005" / "05" -> térreo, final 5
+  function posApto(apto) {
+    const s = String(apto ?? "").trim().toUpperCase();
+    const m = s.match(/^(T|\d{0,2}?)(\d{2})$/);
+    if (!m) return null;
+    const andar = m[1] === "T" || m[1] === "" ? 0 : Number(m[1]);
+    const fim = Number(m[2]);
+    return andar <= ANDARES && fim >= 1 && fim <= APTOS ? { andar, fim } : null;
+  }
+  const rotApto = (andar, fim) => `${andar === 0 ? "T" : andar}${String(fim).padStart(2, "0")}`;
+  function renderPredio(L) {
+    const porUid = new Map();
+    L.forEach((i) => { if (i.uid) (porUid.get(i.uid) || porUid.set(i.uid, []).get(i.uid)).push(i); });
+    const celulas = new Map(); // "A|12|3" -> { uid, itens }
+    let semVinculo = 0;
+    for (const [uid, its] of porUid) {
+      const v = vinc.unidades?.[uid], p = v && posApto(v.apto);
+      if (!v || !p || !["A", "B"].includes(String(v.torre).toUpperCase())) { semVinculo++; continue; }
+      celulas.set(`${String(v.torre).toUpperCase()}|${p.andar}|${p.fim}`, { uid, its });
+    }
+    $("#predio-sub").innerHTML = celulas.size
+      ? `${fmt(celulas.size)} unidades com chamado posicionadas${semVinculo ? ` · ${fmt(semVinculo)} ainda sem torre/apartamento` : ""}. Clique num apartamento para filtrar a tela.`
+      : `<span class="alerta-txt">Esquema com térreo + 17 pavimentos e 11 apartamentos por andar. As ${fmt(semVinculo)} unidades com chamado ainda não estão ligadas a torre/apartamento: preencha <code>data/raw/unidades_nassau.json</code> (ex.: <code>"233": { "torre": "A", "apto": "1203" }</code>) e elas aparecem aqui.</span>`;
+    const torre = (t) => {
+      let linhas = "", totT = 0, pendT = 0;
+      for (let a = ANDARES; a >= 0; a--) {
+        let cels = "", totA = 0;
+        for (let f = 1; f <= APTOS; f++) {
+          const c = celulas.get(`${t}|${a}|${f}`), r = rotApto(a, f);
+          if (!c) { cels += `<span class="apto" title="Torre ${t} · Apto ${r}: sem chamado"></span>`; continue; }
+          const ch = new Set(c.its.map((i) => i.id)).size;
+          const pend = c.its.filter((i) => grupoStatus(i.st) === "pendente");
+          const cls = pend.some((i) => i.gv.startsWith("1")) ? "g1" : pend.length ? "pend" : "ok";
+          totA += ch; totT += ch; if (pend.length) pendT++;
+          cels += `<button class="apto ${cls} ${F.uid === c.uid ? "sel" : ""}" data-uid="${esc(c.uid)}" title="Torre ${t} · Apto ${r}: ${ch} chamado(s), ${pend.length} item(ns) pendente(s)">${ch}</button>`;
+        }
+        linhas += `<div class="andar"><span class="andar-n">${a === 0 ? "Térreo" : a + "º"}</span>${cels}<span class="andar-t">${totA || ""}</span></div>`;
+      }
+      const cab = `<div class="andar cab"><span class="andar-n"></span>${Array.from({ length: APTOS }, (_, i) => `<span>${String(i + 1).padStart(2, "0")}</span>`).join("")}<span class="andar-t">Σ</span></div>`;
+      return `<div class="predio-torre"><div class="predio-tit"><b>Torre ${t}</b><span>${fmt(totT)} chamados · ${fmt(pendT)} aptos com pendência</span></div>
+        <div class="predio-corpo"><div class="coberta"></div>${cab}${linhas}<div class="chao"></div></div></div>`;
+    };
+    $("#predios").innerHTML = torre("A") + torre("B");
+    $$("#predios .apto[data-uid]").forEach((b) => (b.onclick = () => setF("uid", b.dataset.uid)));
   }
 
   // ---------- tabela ----------
