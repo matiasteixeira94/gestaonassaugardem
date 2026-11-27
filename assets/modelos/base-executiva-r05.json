@@ -1,0 +1,77 @@
+{
+ "camadas": [
+  {
+   "id": "muro",
+   "nome": "Muros",
+   "elementos": 37
+  },
+  {
+   "id": "vagas",
+   "nome": "Vagas",
+   "elementos": 422
+  },
+  {
+   "id": "pisos",
+   "nome": "Pisos",
+   "elementos": 95
+  },
+  {
+   "id": "verdes",
+   "nome": "Áreas verdes",
+   "elementos": 39
+  },
+  {
+   "id": "arvores",
+   "nome": "Árvores",
+   "elementos": 99
+  },
+  {
+   "id": "pilares",
+   "nome": "Pilares",
+   "elementos": 1
+  },
+  {
+   "id": "cobertas",
+   "nome": "Cobertas",
+   "elementos": 2
+  },
+  {
+   "id": "bicicletario",
+   "nome": "Bicicletário",
+   "elementos": 5
+  },
+  {
+   "id": "lajotas",
+   "nome": "Lajotas",
+   "elementos": 135
+  },
+  {
+   "id": "lazer",
+   "nome": "Lazer e equipamentos",
+   "elementos": 20
+  },
+  {
+   "id": "portoes",
+   "nome": "Portões",
+   "elementos": 2
+  },
+  {
+   "id": "guarda-corpos",
+   "nome": "Guarda-corpos",
+   "elementos": 11
+  },
+  {
+   "id": "torres",
+   "nome": "Torres (volume)",
+   "elementos": 4
+  },
+  {
+   "id": "lajes",
+   "nome": "Pavimentos",
+   "elementos": 36
+  }
+ ],
+ "torres_volume": true,
+ "pe_direito_m": 2.88,
+ "pavimentos": 18
+}

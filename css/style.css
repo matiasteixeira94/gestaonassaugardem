@@ -535,3 +535,15 @@ button.apto:hover { outline: 2px solid var(--ng-dark); outline-offset: 1px; }
 .apto.g1 { background: var(--vm-red); }
 .apto.sel { outline: 3px solid var(--ng-orange); outline-offset: 1px; }
 @media (max-width: 1100px) { .predios { grid-template-columns: 1fr; } }
+
+/* ---------- Modelo 3D ---------- */
+.v3d { position: relative; height: 520px; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 30%, #f4f8f6, #dfe8e4); border: 1px solid var(--line); display: grid; place-items: center; }
+.v3d canvas { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
+.v3d canvas:active { cursor: grabbing; }
+.v3d-abrir small { font-weight: 500; opacity: .85; }
+.v3d-msg { color: var(--muted); font-weight: 600; }
+.v3d-vistas button { padding: 7px 14px; }
+#card-3d:not(.carregado) .v3d-vistas { opacity: .4; pointer-events: none; }
+.v3d-camadas { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.v3d-chip { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--ng-dark); background: #eaf5f3; border: 1px solid #c9e6e1; padding: 4px 10px; border-radius: 99px; cursor: pointer; }
+.v3d-chip input { accent-color: var(--ng-teal); margin: 0; }

@@ -6,3 +6,5 @@ Thumbs.db
 data/scripts/viana_extranet/sessao.json
 data/scripts/viana_extranet/dump_bruto.json
 .vercel
+__pycache__/
+*.pyc

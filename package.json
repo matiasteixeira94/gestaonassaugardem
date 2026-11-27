@@ -6,6 +6,7 @@
   "scripts": {
     "atualizar": "node data/scripts/atualizar_dados.mjs",
     "login-extranet": "node data/scripts/viana_extranet/login.mjs",
+    "agendamento": "node data/scripts/extrair_chamados_agendamento.mjs --login",
     "mapas": "node tools/gerar-mapas.mjs",
     "servidor": "npx http-server . -p 5500 -c-1"
   },

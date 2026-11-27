@@ -13,7 +13,8 @@
  * Nunca grava telefone. Grava só o primeiro nome do solicitante.
  *
  * Uso:
- *   node data/scripts/extrair_chamados_agendamento.mjs
+ *   npm run agendamento   (abre o Chrome para logar e já extrai na mesma janela)
+ *   node data/scripts/extrair_chamados_agendamento.mjs          (usa a sessão salva, se ainda valer)
  */
 import { listarChamadosAgendamento } from "./viana_extranet/cliente.mjs";
 import { ESCOPO, dataIso, gravar } from "./_comum.mjs";
@@ -21,8 +22,13 @@ import { ESCOPO, dataIso, gravar } from "./_comum.mjs";
 const primeiraLinha = (v) => String(v ?? "").split("\n")[0].trim();
 
 console.log("Buscando chamados em Gestão de Agendamento (tipoAbertura=1)...");
-const bruto = await listarChamadosAgendamento({ headless: true });
+const comLogin = process.argv.includes("--login");
+const bruto = await listarChamadosAgendamento({ headless: true, comLogin });
 console.log(`Encontrados ${bruto.length} chamados na extranet (todas as obras).`);
+const ugbs = {};
+for (const l of bruto) ugbs[String(l.ugb).trim() || "?"] = (ugbs[String(l.ugb).trim() || "?"] || 0) + 1;
+console.log("Por UGB:", ugbs);
+for (const f of bruto.filtros || []) console.log(`Filtro "${f.nome}": ${f.opcoes.slice(0, 30).join(" | ")}${f.opcoes.length > 30 ? " ..." : ""}`);
 
 const doEscopo = (l) => ESCOPO.ugbs.includes(String(l.ugb ?? "").trim().toUpperCase()) || ESCOPO.nomeRegex.test(`${l.vila} ${l.local}`);
 const hoje = new Date().toISOString().slice(0, 10);

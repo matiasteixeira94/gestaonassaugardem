@@ -106,37 +106,67 @@ async function irParaProximaPagina(page) {
   return true;
 }
 
+const naTelaDeLogin = async (page) =>
+  !page.url().includes("GestaoAgendamento") ||
+  (await page.locator('form[action*="Login"] input[name="login"]').count()) > 0 ||
+  /necess[aá]rio fazer login/i.test(await page.innerText("body"));
+
+// Abre o Chrome visível, espera a pessoa fazer login e devolve a página já
+// logada. A sessão da extranet não sobrevive ao fechamento da janela de login
+// (o cookie salvo cai na tela de login na execução seguinte), então a
+// extração roda nesta mesma janela.
+async function abrirComLogin() {
+  const browser = await chromium.launch({ headless: false, channel: "chrome" });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(BASE_URL);
+  console.log(">> Faça login na janela do Chrome que abriu. A extração começa sozinha.");
+  const limite = Date.now() + 15 * 60 * 1000;
+  for (;;) {
+    if (Date.now() > limite) throw new Error("Login não detectado em 15 minutos.");
+    await page.waitForTimeout(3000);
+    try {
+      const r = await context.request.get(URL_GESTAO_AGENDAMENTO, { timeout: 15000 });
+      const html = await r.text();
+      if (r.url().includes("GestaoAgendamento") && !/necess[aá]rio fazer login/i.test(html) && /<table/i.test(html)) break;
+    } catch {}
+  }
+  console.log("Login detectado.");
+  return { browser, context, page };
+}
+
+// Campos de filtro da tela (para descobrir, por exemplo, se há seletor de UGB).
+async function filtrosDaPagina(page) {
+  return page.$$eval("select", (els) => els.map((e) => ({
+    nome: e.name || e.id,
+    opcoes: [...e.options].map((o) => `${o.value}=${o.textContent.trim()}${o.selected ? "*" : ""}`),
+  })));
+}
+
 /**
  * Busca os chamados de Gestão de Agendamento (tipoAbertura=1), percorrendo
- * as páginas.
+ * as páginas. comLogin=true abre o Chrome para a pessoa logar e extrai na
+ * mesma janela; senão usa a sessão salva (sessao.json).
  */
-export async function listarChamadosAgendamento({ headless = true, maxPaginas = 60 } = {}) {
-  const { browser, context, page } = await abrirSessao({ headless });
+export async function listarChamadosAgendamento({ headless = true, maxPaginas = 60, comLogin = false, url = URL_GESTAO_AGENDAMENTO } = {}) {
+  const { browser, context, page } = comLogin ? await abrirComLogin() : await abrirSessao({ headless });
   const chamados = [];
-
+  let filtros = [];
   try {
-    await page.goto(URL_GESTAO_AGENDAMENTO, { waitUntil: "networkidle" });
-
-    // A extranet às vezes devolve o aviso "É necessário fazer login" sem
-    // trocar a URL — sem esta checagem a extração gravava 0 chamados.
-    if (!page.url().includes("GestaoAgendamento") || /necess[aá]rio fazer login/i.test(await page.innerText("body"))) {
-      throw new Error(
-        "A sessão salva parece ter expirado (fomos redirecionados para outra " +
-          "página). Rode novamente: node data/scripts/viana_extranet/login.mjs"
-      );
+    await page.goto(url, { waitUntil: "networkidle" });
+    if (await naTelaDeLogin(page)) {
+      throw new Error("A sessão da extranet expirou. Rode: npm run agendamento (abre o Chrome para logar e já extrai).");
     }
-
+    filtros = await filtrosDaPagina(page);
     for (let pagina = 1; pagina <= maxPaginas; pagina += 1) {
       chamados.push(...(await extrairChamadosDaPagina(page)));
       const avancou = await irParaProximaPagina(page);
       if (!avancou) break;
     }
-    // A extranet renova o cookie de sessão a cada acesso: sem regravar aqui,
-    // a próxima execução usa o cookie antigo e cai na tela de login.
     await context.storageState({ path: SESSION_FILE });
   } finally {
     await browser.close();
   }
-
+  chamados.filtros = filtros;
   return chamados;
 }
