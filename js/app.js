@@ -374,21 +374,57 @@
       : [sw("#fff", "Nunca teve chamado", "border:1px solid #d8e0de"), sw("#a8e0da", "1 chamado"), sw("#3fb8ad", "2 a 3"), sw("#016354", "4 ou mais")]).join("");
     $("#predios").innerHTML = torre("A") + torre("B");
     $$("#predios .apto[data-uid]").forEach((b) => (b.onclick = () => setF("uid", b.dataset.uid)));
+    renderDetalheApto(L);
+  }
+
+  // Detalhamento dos chamados do apto clicado no prédio esquemático
+  function renderDetalheApto(L) {
+    const el = $("#predio-det"), u = F.uid && UN.get(F.uid);
+    if (!u) { el.hidden = true; el.innerHTML = ""; renderDetalheApto.ultimo = ""; return; }
+    const its = L.filter((i) => i.uid === F.uid);
+    const porCham = new Map();
+    its.forEach((i) => (porCham.get(i.id) || porCham.set(i.id, []).get(i.id)).push(i));
+    const chams = [...porCham.entries()].sort(([, a], [, b]) => (b[0].da || "").localeCompare(a[0].da || ""));
+    const pend = chams.filter(([, c]) => c.some((i) => grupoStatus(i.st) === "pendente")).length;
+    const pl = (n, um, varios) => `${fmt(n)} ${n === 1 ? um : varios}`;
+    const blocos = chams.map(([id, c]) => {
+      const p = c[0], h = hist[id];
+      const ev = h?.ev?.length
+        ? h.ev.map(([d, st, us]) => `<li><b>${esc(st)}</b><span>${br(d)}${us ? " · " + esc(us) : ""}</span></li>`).join("")
+        : `<li class="muted">Sem mudanças de status registradas.</li>`;
+      const gv = c.map((i) => i.gv).filter(Boolean).sort()[0] || "";
+      return `<div class="det-cham">
+        <div class="det-topo"><b class="mono">Chamado ${esc(id)}</b>${badgeStatus(p.st)}
+          ${gv.startsWith("1") ? `<span class="badge b-red">Gravidade 1</span>` : gv ? `<span class="muted small">Gravidade ${esc(gv)}</span>` : ""}
+          <span class="muted small">Aberto em ${br(p.da)} · ${p.da ? pl(dias(p.da, p.dte || hoje), "dia", "dias") : "—"}${p.tc ? " · " + esc(p.tc) : ""}</span></div>
+        <div class="hist-box">
+          <div><h3>Itens (${c.length})</h3><ul class="itens-cham">${c.map((i) => `<li>${esc(i.det || i.pb)} <span class="muted">· ${esc(i.cat || "")} · ${esc(i.st)}</span></li>`).join("")}</ul>
+            <p class="muted small">Avaliação: ${br(p.dav)} · Término: ${br(p.dte)} · Procedente: ${esc(p.pr || "não avaliado")}</p></div>
+          <div><h3>Histórico</h3><ol class="linha-tempo">${ev}</ol></div>
+        </div></div>`;
+    }).join("");
+    el.hidden = false;
+    el.innerHTML = `<div class="det-head"><div><h3>${esc(u.label)}</h3><p class="card-sub">${pl(chams.length, "chamado", "chamados")} · ${pl(pend, "pendente", "pendentes")}. A tela inteira está filtrada por este apartamento.</p></div>
+      <button type="button" class="btn ghost sm" id="predio-det-fechar">Fechar ✕</button></div>
+      ${blocos || `<p class="empty">Nenhum chamado deste apartamento com os filtros atuais.</p>`}`;
+    $("#predio-det-fechar").onclick = () => setF("uid", F.uid);
+    if (renderDetalheApto.ultimo !== F.uid) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    renderDetalheApto.ultimo = F.uid;
   }
 
   // ---------- tabela ----------
+  const badgeStatus = (s) => `<span class="badge ${{ pendente: "b-orange", andamento: "b-gold", encerrado: "b-teal" }[grupoStatus(s)]}">${esc(s)}</span>`;
   function renderTabela(L) {
     const ord = [...L].sort((a, b) => (b.da || "").localeCompare(a.da || "") || b.id.localeCompare(a.id));
     const paginas = Math.max(1, Math.ceil(ord.length / POR_PAGINA));
     pagina = Math.min(pagina, paginas - 1);
     const vis = ord.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
     $("#tab-sub").textContent = `${fmt(ord.length)} itens, mais recentes primeiro. Clique numa linha para ver o histórico do chamado.`;
-    const badge = (s) => `<span class="badge ${{ pendente: "b-orange", andamento: "b-gold", encerrado: "b-teal" }[grupoStatus(s)]}">${esc(s)}</span>`;
     $("#tabela").innerHTML = `<thead><tr><th>Chamado</th><th>Abertura</th><th>Unidade</th><th>Tipo</th><th>Categoria</th><th>Problema</th><th>Gravidade</th><th>Status</th><th class="num">Dias</th></tr></thead>
       <tbody>${vis.map((i) => `<tr data-id="${esc(i.id)}">
         <td class="mono"><b>${esc(i.id)}</b></td><td class="mono">${br(i.da)}</td><td>${esc(unidadeDe(i).label)}</td>
         <td>${esc(i.tc)}</td><td>${esc(i.cat)}</td><td class="desc">${esc(i.det || i.pb)}</td>
-        <td>${i.gv.startsWith("1") ? `<span class="badge b-red">1</span>` : esc(i.gv)}</td><td>${badge(i.st)}</td>
+        <td>${i.gv.startsWith("1") ? `<span class="badge b-red">1</span>` : esc(i.gv)}</td><td>${badgeStatus(i.st)}</td>
         <td class="num mono">${i.da ? dias(i.da, i.dte || hoje) : "—"}</td></tr>`).join("") || `<tr><td colspan="9" class="empty">Nenhum item com esses filtros.</td></tr>`}</tbody>`;
     $$("#tabela tbody tr[data-id]").forEach((tr) => (tr.onclick = () => abrirHistorico(tr, tr.dataset.id)));
     $("#pager").innerHTML = paginas > 1 ? `<button class="btn ghost sm" data-p="-1" ${pagina ? "" : "disabled"}>‹ Anterior</button><span>Página ${pagina + 1} de ${paginas}</span><button class="btn ghost sm" data-p="1" ${pagina < paginas - 1 ? "" : "disabled"}>Próxima ›</button>` : "";

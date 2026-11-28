@@ -94,6 +94,19 @@
 
       <div class="card">
         <div class="card-head">
+          <div><h2>Prédio esquemático</h2><p class="card-sub" id="predio-sub"></p></div>
+          <div class="seg" id="predio-modo" role="group" aria-label="Modo do prédio">
+            <button type="button" class="active" data-modo="esteira" aria-pressed="true">Na esteira</button>
+            <button type="button" data-modo="acumulado" aria-pressed="false">Acumulado</button>
+          </div>
+        </div>
+        <div class="legend predio-leg" id="predio-leg"></div>
+        <div class="predios" id="predios"></div>
+        <div class="predio-det" id="predio-det" hidden></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
           <div><h2>Chamados por categoria</h2><p class="card-sub">Categoria = primeira parte do campo Problema. Um chamado com itens de categorias diferentes conta em cada uma. Clique numa categoria para ver os problemas relatados.</p></div>
           <div class="seg" id="cat-modo"><button class="active" data-m="chamados">Chamados</button><button data-m="itens">Itens</button></div>
         </div>
@@ -152,7 +165,8 @@
         </div>
       </div>
 
-      <div class="card" id="card-3d">
+      <!-- Modelo 3D desativado temporariamente (ajustes pendentes). Para reativar: tirar o hidden abaixo e descomentar o importmap/modelo3d.js no fim da página. -->
+      <div class="card" id="card-3d" hidden>
         <div class="card-head">
           <div><h2>Modelo 3D · Base executiva (R05)</h2><p class="card-sub">Gerado do IFC do Revit. Arraste para girar, botão direito para mover, roda do mouse para zoom.</p></div>
           <div class="seg v3d-vistas">
@@ -166,18 +180,6 @@
         </div>
         <div class="v3d-camadas" id="v3d-camadas"></div>
         <p class="card-sub" id="v3d-aviso" hidden>As torres aparecem como volume (contorno real, térreo + 17 pavimentos): o IFC de implantação não traz o modelo da torre, que é um vínculo no Revit (31-PE-ARQ-R13-00-TORRE 17+1).</p>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div><h2>Prédio esquemático</h2><p class="card-sub" id="predio-sub"></p></div>
-          <div class="seg" id="predio-modo" role="group" aria-label="Modo do prédio">
-            <button type="button" class="active" data-modo="esteira" aria-pressed="true">Na esteira</button>
-            <button type="button" data-modo="acumulado" aria-pressed="false">Acumulado</button>
-          </div>
-        </div>
-        <div class="legend predio-leg" id="predio-leg"></div>
-        <div class="predios" id="predios"></div>
       </div>
 
       <div class="card" id="card-agendamento">
@@ -205,6 +207,7 @@
 
   <script src="assets/mapas/mapas.js"></script>
   <script src="js/app.js"></script>
+  <!-- 3D desativado
   <script type="importmap">
     { "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -212,5 +215,6 @@
     } }
   </script>
   <script type="module" src="js/modelo3d.js"></script>
+  -->
 </body>
 </html>

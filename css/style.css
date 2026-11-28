@@ -558,3 +558,9 @@ button.apto:hover { outline: 2px solid var(--ng-dark); outline-offset: 1px; }
 .ag-lista { max-height: 420px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #9fd6cf #eef4f2; }
 .ag-lista thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
 .ag-resumo { margin-bottom: 10px; }
+.predio-det { margin-top: 18px; border-top: 2px solid #c9e6e1; padding-top: 14px; }
+.predio-det .det-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.predio-det .det-head h3 { margin: 0; color: var(--ng-dark); font-size: 1rem; }
+.det-cham { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; }
+.det-cham .det-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 20px 0; }
+.det-cham .hist-box { padding-top: 10px; }
