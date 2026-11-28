@@ -551,3 +551,10 @@ button.apto:hover { outline: 2px solid var(--ng-dark); outline-offset: 1px; }
 .apto.ac1 { background: #a8e0da; color: var(--ng-dark); }
 .apto.ac2 { background: #3fb8ad; }
 .apto.ac3 { background: #016354; }
+.andar.blocos { margin-bottom: 0; }
+.bloco-tit { font-size: .66rem; font-weight: 700; color: var(--ng-dark); text-align: center; border-bottom: 2px solid #c9e6e1; padding-bottom: 2px; }
+.andar > :nth-child(8) { margin-left: 6px; }
+.andar.blocos > :nth-child(3) { margin-left: 6px; }
+.ag-lista { max-height: 420px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #9fd6cf #eef4f2; }
+.ag-lista thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.ag-resumo { margin-bottom: 10px; }

@@ -46,10 +46,42 @@
   ]);
   const itens = at.itens;
   const hist = at.historico || {};
+
+  // ----- unidades: bloco + apartamento -----
+  // Cada torre tem 2 blocos por andar: A1/B1 com finais 01–06 e A2/B2 com 01–05
+  // (11 aptos por pavimento). O número do apto se repete entre blocos, então a
+  // unidade é "bloco + apto". Fontes, em ordem: unidade que a extranet mostra no
+  // chamado (Gestão de Agendamento) e o vínculo por id em data/raw/unidades_nassau.json.
+  const ANDARES = 17;
+  const UN = new Map(); // chave -> { torre, bloco, andar, fim, col, apto, label }
+  function montarUnidade(bloco, andar, fim) {
+    bloco = String(bloco || "").toUpperCase();
+    const torre = bloco[0], lado = bloco[1] === "2" ? 2 : 1;
+    if (!["A", "B"].includes(torre) || !(andar >= 0 && andar <= ANDARES) || !(fim >= 1 && fim <= (lado === 1 ? 6 : 5))) return null;
+    const apto = andar === 0 ? `T${String(fim).padStart(2, "0")}` : `${andar}${String(fim).padStart(2, "0")}`;
+    const u = { torre, bloco: `${torre}${lado}`, andar, fim, col: lado === 1 ? fim : 6 + fim, apto, chave: `${torre}${lado}-${apto}`, label: `Torre ${torre} · Bloco ${torre}${lado} · ${apto}` };
+    UN.set(u.chave, u);
+    return u;
+  }
+  function unidadeDoTexto(txt) { // "Bloco A2 / Pavimento 13 / Apartamento 1304" | "... Pavimento Térreo / Apartamento 03"
+    const m = String(txt || "").match(/Bloco\s+([AB]\d)\s*\/\s*Pavimento\s+(T[ée]rreo|\d+)\s*\/\s*Apartamento\s+(\d+)/i);
+    return m ? montarUnidade(m[1], /^t/i.test(m[2]) ? 0 : Number(m[2]), Number(m[3].slice(-2))) : null;
+  }
+  function unidadeDoVinculo(v) { // { bloco: "B1", apto: "302" | "T03" }
+    if (!v) return null;
+    const s = String(v.apto || "").toUpperCase(), m = s.match(/^(T|\d{0,2}?)(\d{2})$/);
+    return m ? montarUnidade(v.bloco || `${v.torre}1`, m[1] === "T" || m[1] === "" ? 0 : Number(m[1]), Number(m[2])) : null;
+  }
+  const soNum = (v) => String(v ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const unPorChamado = new Map((ag?.itens || []).map((c) => [soNum(c.numero), unidadeDoTexto(c.unidade)]).filter(([, u]) => u));
+  for (const i of itens) {
+    i.uidFonte = i.uid;
+    const u = unPorChamado.get(soNum(i.id)) || unidadeDoVinculo(i.uid && vinc.unidades?.[i.uid]);
+    if (u) i.uid = u.chave; // a mesma unidade, venha de onde vier, vira uma chave só
+  }
   const unidadeDe = (i) => {
-    const v = i.uid && vinc.unidades?.[i.uid];
-    if (v) return { label: `Torre ${v.torre} · ${v.apto}`, torre: v.torre };
-    if (i.un) return { label: i.un, torre: null };
+    const u = i.uid && UN.get(i.uid);
+    if (u) return { label: u.label, torre: u.torre };
     return { label: i.uid ? `Unid. #${i.uid}` : "Não informada", torre: null };
   };
 
@@ -278,7 +310,7 @@
   }
 
   // ---------- prédio esquemático (2 torres · térreo + 17 · 11 aptos por andar) ----------
-  const ANDARES = 17, APTOS = 11;
+  const APTOS = 11;
   // "Na esteira" = apto com chamado ainda pendente (Inserido/Avaliado), mesmo
   // critério do matiasdev; "Acumulado" = apto que já teve algum chamado.
   let modoPredio = "esteira";
@@ -287,29 +319,24 @@
     $$("#predio-modo button").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-pressed", x === b); });
     renderPredio(filtrados());
   }));
-  // "1203" -> andar 12, final 3 · "T05" / "005" / "05" -> térreo, final 5
-  function posApto(apto) {
-    const s = String(apto ?? "").trim().toUpperCase();
-    const m = s.match(/^(T|\d{0,2}?)(\d{2})$/);
-    if (!m) return null;
-    const andar = m[1] === "T" || m[1] === "" ? 0 : Number(m[1]);
-    const fim = Number(m[2]);
-    return andar <= ANDARES && fim >= 1 && fim <= APTOS ? { andar, fim } : null;
-  }
-  const rotApto = (andar, fim) => `${andar === 0 ? "T" : andar}${String(fim).padStart(2, "0")}`;
+  // coluna 1–6 = bloco 1 (finais 01–06), 7–11 = bloco 2 (finais 01–05)
+  const rotApto = (andar, col) => {
+    const lado = col <= 6 ? 1 : 2, fim = lado === 1 ? col : col - 6;
+    return `bloco ${lado} · ${andar === 0 ? "T" : andar}${String(fim).padStart(2, "0")}`;
+  };
   function renderPredio(L) {
     const porUid = new Map();
     L.forEach((i) => { if (i.uid) (porUid.get(i.uid) || porUid.set(i.uid, []).get(i.uid)).push(i); });
     const celulas = new Map(); // "A|12|3" -> { uid, itens }
     let semVinculo = 0;
     for (const [uid, its] of porUid) {
-      const v = vinc.unidades?.[uid], p = v && posApto(v.apto);
-      if (!v || !p || !["A", "B"].includes(String(v.torre).toUpperCase())) { semVinculo++; continue; }
-      celulas.set(`${String(v.torre).toUpperCase()}|${p.andar}|${p.fim}`, { uid, its });
+      const u = UN.get(uid);
+      if (!u) { semVinculo++; continue; }
+      celulas.set(`${u.torre}|${u.andar}|${u.col}`, { uid, its });
     }
     $("#predio-sub").innerHTML = celulas.size
       ? `${modoPredio === "esteira" ? "Na esteira: apartamentos com chamado pendente (Inserido ou Avaliado), número = chamados pendentes." : "Acumulado: apartamentos que já tiveram chamado, número = total de chamados."}${semVinculo ? ` ${fmt(semVinculo)} unidades ainda sem torre/apartamento.` : ""} Clique num apartamento para filtrar a tela.`
-      : `<span class="alerta-txt">Esquema com térreo + 17 pavimentos e 11 apartamentos por andar. As ${fmt(semVinculo)} unidades com chamado ainda não estão ligadas a torre/apartamento: preencha <code>data/raw/unidades_nassau.json</code> (ex.: <code>"233": { "torre": "A", "apto": "1203" }</code>) e elas aparecem aqui.</span>`;
+      : `<span class="alerta-txt">Esquema com térreo + 17 pavimentos e 11 apartamentos por andar (bloco 1 com 6, bloco 2 com 5). Nenhuma das ${fmt(semVinculo)} unidades com chamado tem bloco/apartamento conhecido ainda: a unidade vem da extranet (rode <code>npm run agendamento</code>) ou de <code>data/raw/unidades_nassau.json</code>.</span>`;
     const torre = (t) => {
       let linhas = "", totT = 0, pendT = 0;
       for (let a = ANDARES; a >= 0; a--) {
@@ -332,7 +359,8 @@
         }
         linhas += `<div class="andar"><span class="andar-n">${a === 0 ? "Térreo" : a + "º"}</span>${cels}<span class="andar-t">${totA || ""}</span></div>`;
       }
-      const cab = `<div class="andar cab"><span class="andar-n"></span>${Array.from({ length: APTOS }, (_, i) => `<span>${String(i + 1).padStart(2, "0")}</span>`).join("")}<span class="andar-t">Σ</span></div>`;
+      const cab = `<div class="andar cab blocos"><span class="andar-n"></span><span class="bloco-tit" style="grid-column:span 6">Bloco ${t}1</span><span class="bloco-tit" style="grid-column:span 5">Bloco ${t}2</span><span class="andar-t"></span></div>
+        <div class="andar cab"><span class="andar-n"></span>${Array.from({ length: APTOS }, (_, i) => `<span class="${i === 6 ? "div-bloco" : ""}">${String(i < 6 ? i + 1 : i - 5).padStart(2, "0")}</span>`).join("")}<span class="andar-t">Σ</span></div>`;
       const pl = (n, um, varios) => `${fmt(n)} ${n === 1 ? um : varios}`;
       const resumo = modoPredio === "esteira"
         ? `${pl(pendT, "apto", "aptos")} na esteira · ${pl(totT, "chamado pendente", "chamados pendentes")}`
@@ -386,13 +414,17 @@
   function renderAgendamento() {
     const el = $("#agendamento");
     if (!ag) {
-      el.innerHTML = `<div class="empty-state">A extranet ainda não foi conectada. Para trazer estes chamados, rode uma vez <code>npm run login-extranet</code>, faça login na janela que abrir e depois <code>npm run atualizar</code>.</div>`;
+      el.innerHTML = `<div class="empty-state">A extranet ainda não foi conectada. Rode <code>npm run agendamento</code> e faça login na janela do Chrome que abrir.</div>`;
       return;
     }
     if (!ag.itens.length) { el.innerHTML = `<p class="empty">Nenhum chamado do Nassau Garden aguardando agendamento (atualizado em ${quando(ag.atualizado_em)}).</p>`; return; }
-    el.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Chamado</th><th>Unidade</th><th>Solicitante</th><th>Abertura</th><th>Prazo</th><th>Status</th></tr></thead><tbody>${ag.itens.map((i) => `
-      <tr><td class="mono"><b>${esc(i.numero)}</b></td><td>${esc(i.unidade)}</td><td>${esc(i.solicitante || "—")}</td><td class="mono">${br(i.abertura)}</td>
-      <td class="mono ${i.prazo && i.prazo < hoje ? "late" : ""}">${br(i.prazo)}</td><td>${esc(i.status)}</td></tr>`).join("")}</tbody></table></div>`;
+    const ord = [...ag.itens].sort((a, b) => (a.prazo || "9").localeCompare(b.prazo || "9") || a.numero.localeCompare(b.numero));
+    const atras = (i) => (i.prazo && i.prazo < hoje ? dias(i.prazo, hoje) : 0);
+    const unTxt = (i) => { const u = unidadeDoTexto(i.unidade); return u ? u.label : i.unidade || "Não informada"; };
+    el.innerHTML = `<p class="card-sub ag-resumo"><b>${fmt(ag.total)}</b> chamados aguardando agendamento · <b class="late">${fmt(ag.atrasados)}</b> com prazo vencido · atualizado em ${quando(ag.atualizado_em)}. Mais atrasados primeiro.</p>
+      <div class="scroll-x ag-lista"><table class="table"><thead><tr><th>Chamado</th><th>Unidade</th><th>Abertura</th><th>Prazo</th><th class="num">Dias de atraso</th><th>Status</th></tr></thead><tbody>${ord.map((i) => `
+      <tr><td class="mono"><b>${esc(i.numero)}</b></td><td>${esc(unTxt(i))}</td><td class="mono">${br(i.abertura)}</td>
+      <td class="mono ${atras(i) ? "late" : ""}">${br(i.prazo)}</td><td class="num mono ${atras(i) ? "late" : ""}">${atras(i) || "—"}</td><td>${esc(i.status)}</td></tr>`).join("")}</tbody></table></div>`;
   }
 
   // ---------- exportar ----------
@@ -427,9 +459,9 @@
     renderMapaEstado(filtrados());
   }
   function renderMapaEstado(L) {
-    const vinculados = Object.keys(vinc.unidades || {}).length;
+    const vinculados = UN.size;
     const comUid = new Set(L.filter((i) => i.uid).map((i) => i.uid));
-    const mapeadas = [...comUid].filter((u) => vinc.unidades?.[u]).length;
+    const mapeadas = [...comUid].filter((u) => UN.has(u)).length;
     $("#mapa-sub").innerHTML = vinculados
       ? `${fmt(mapeadas)} de ${fmt(comUid.size)} unidades com chamado já estão vinculadas a torre/apartamento.`
       : `<span class="alerta-txt">As fontes ainda não dizem a torre e o apartamento de cada unidade (só um id interno). Preencha <code>data/raw/unidades_nassau.json</code> para os chamados aparecerem nas torres.</span>`;

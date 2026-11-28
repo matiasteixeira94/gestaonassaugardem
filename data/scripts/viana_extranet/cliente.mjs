@@ -148,7 +148,7 @@ async function filtrosDaPagina(page) {
  * as páginas. comLogin=true abre o Chrome para a pessoa logar e extrai na
  * mesma janela; senão usa a sessão salva (sessao.json).
  */
-export async function listarChamadosAgendamento({ headless = true, maxPaginas = 60, comLogin = false, url = URL_GESTAO_AGENDAMENTO } = {}) {
+export async function listarChamadosAgendamento({ headless = true, maxPaginas = 60, comLogin = false, url = URL_GESTAO_AGENDAMENTO, depois = null } = {}) {
   const { browser, context, page } = comLogin ? await abrirComLogin() : await abrirSessao({ headless });
   const chamados = [];
   let filtros = [];
@@ -163,10 +163,33 @@ export async function listarChamadosAgendamento({ headless = true, maxPaginas = 
       const avancou = await irParaProximaPagina(page);
       if (!avancou) break;
     }
+    // Tarefas extras na mesma sessão logada (ex.: ler a unidade de cada chamado)
+    if (depois) chamados.extra = await depois(page, chamados);
     await context.storageState({ path: SESSION_FILE });
   } finally {
     await browser.close();
   }
   chamados.filtros = filtros;
   return chamados;
+}
+
+// Lê, na página de um chamado, só os campos de localização. A página mostra
+// cada dado como <label> seguido de um <input disabled> com o valor; para
+// apartamento o rótulo é "Apartamento / Bloco / Pavimento", para casa "Casa/Quadra".
+export async function localizacaoDoChamado(page, numero) {
+  await page.goto(`${BASE_URL}/Ass/Chamado/Visualizar/${numero}`, { waitUntil: "domcontentloaded" });
+  return page.$$eval("label", (labels) => {
+    const CHAVE = /^(apartamento\s*\/\s*bloco\s*\/\s*pavimento|casa\s*\/\s*quadra|empreendimento|vila|ugb)$/i;
+    const campos = {};
+    for (const l of labels) {
+      const rot = l.textContent.trim();
+      if (!CHAVE.test(rot)) continue;
+      let el = l.nextElementSibling;
+      while (el && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el = el.nextElementSibling;
+      const valor = (el?.value || "").trim();
+      const chave = rot.toLowerCase().replace(/\s+/g, "");
+      if (valor && !(chave in campos)) campos[chave] = valor;
+    }
+    return campos;
+  });
 }

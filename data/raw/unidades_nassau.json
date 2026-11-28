@@ -1,4 +1,252 @@
 {
   "_leia": "Vínculo entre o id da unidade nas fontes da Viana e Moura (coluna Casa_ID do CSV de chamados) e a unidade real do Nassau Garden. Preencha no formato \"233\": { \"torre\": \"A\", \"apto\": \"1203\" }. Enquanto estiver vazio, o mapa não consegue colocar os chamados nas torres.",
-  "unidades": {}
+  "unidades": {
+    "4": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "T04"
+    },
+    "9": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "T03"
+    },
+    "10": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "T04"
+    },
+    "15": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "104"
+    },
+    "17": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "106"
+    },
+    "24": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "202"
+    },
+    "29": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "201"
+    },
+    "30": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "202"
+    },
+    "31": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "203"
+    },
+    "36": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "303"
+    },
+    "37": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "304"
+    },
+    "46": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "402"
+    },
+    "47": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "403"
+    },
+    "52": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "402"
+    },
+    "57": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "502"
+    },
+    "61": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "506"
+    },
+    "63": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "502"
+    },
+    "67": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "601"
+    },
+    "69": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "603"
+    },
+    "70": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "604"
+    },
+    "81": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "704"
+    },
+    "82": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "705"
+    },
+    "86": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "703"
+    },
+    "93": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "805"
+    },
+    "99": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "805"
+    },
+    "100": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "901"
+    },
+    "106": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "901"
+    },
+    "107": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "902"
+    },
+    "108": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "903"
+    },
+    "109": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "904"
+    },
+    "117": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1001"
+    },
+    "123": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1102"
+    },
+    "124": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1103"
+    },
+    "126": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1105"
+    },
+    "128": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1101"
+    },
+    "136": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1204"
+    },
+    "138": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1206"
+    },
+    "147": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1304"
+    },
+    "148": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1305"
+    },
+    "149": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1306"
+    },
+    "150": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1301"
+    },
+    "152": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1303"
+    },
+    "157": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1403"
+    },
+    "163": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1403"
+    },
+    "173": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1502"
+    },
+    "182": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1606"
+    },
+    "191": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1704"
+    },
+    "197": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1704"
+    },
+    "233": {
+      "torre": "B",
+      "bloco": "B1",
+      "apto": "302"
+    }
+  },
+  "atualizado_em": "2026-11-28T20:35:51.526Z",
+  "fonte": "Cruzamento do nº do chamado (CSV do portal) com a unidade da extranet (Gestão de Agendamento, UGB VTCA)."
 }
