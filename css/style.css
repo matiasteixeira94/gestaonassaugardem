@@ -564,3 +564,5 @@ button.apto:hover { outline: 2px solid var(--ng-dark); outline-offset: 1px; }
 .det-cham { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; }
 .det-cham .det-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 20px 0; }
 .det-cham .hist-box { padding-top: 10px; }
+#card-agendamento.exportando .ag-lista { max-height: none; overflow: visible; }
+#card-agendamento.exportando { margin-bottom: 0; }

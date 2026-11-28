@@ -474,7 +474,7 @@
     a.download = `assistencia-tecnica-nassau-garden-${hoje}.csv`; a.click();
   };
 
-  // Indicadores + prédio esquemático em JPEG (html2canvas carregado só quando pedido)
+  // ---------- imagens JPEG (html2canvas carregado só quando pedido) ----------
   let html2canvasP = null;
   const carregarHtml2canvas = () => (html2canvasP ||= new Promise((ok, falha) => {
     const sc = document.createElement("script");
@@ -483,30 +483,31 @@
     sc.onerror = () => { html2canvasP = null; falha(new Error("não foi possível carregar o gerador de imagem (sem internet?)")); };
     document.head.appendChild(sc);
   }));
-  $("#btn-predio-jpg").onclick = async () => {
-    const bt = $("#btn-predio-jpg"), txt = bt.textContent;
+  // Fotografa `alvo` (até o fim de `ate`, se dado) e baixa como JPEG com margem.
+  // Elementos .no-jpg (botões) ficam de fora; `preparar` ajusta a página antes e
+  // devolve uma função que desfaz; `onclone` mexe só na cópia usada na foto.
+  async function baixarJpeg(bt, { alvo, ate = null, nome, preparar = null, onclone = null }) {
+    const txt = bt.textContent;
     bt.disabled = true; bt.textContent = "Gerando…";
+    let desfazer = null;
     try {
       const h2c = await carregarHtml2canvas();
       await document.fonts?.ready;
-      // Indicadores + prédio: do topo da aba até o fim do cartão do prédio
-      const sec = $("#aba-chamados"), card = $("#card-predio");
-      const r0 = sec.getBoundingClientRect(), r1 = card.getBoundingClientRect();
+      desfazer = preparar?.();
       const fundo = getComputedStyle(document.body).backgroundColor || "#ffffff";
-      const foto = await h2c(sec, {
+      const r0 = alvo.getBoundingClientRect(), r1 = (ate || alvo).getBoundingClientRect();
+      const foto = await h2c(alvo, {
         backgroundColor: fundo, scale: 2, useCORS: true,
         height: Math.ceil(r1.bottom - r0.top),
-        // sem os botões; o detalhamento do apto só entra se estiver aberto
-        ignoreElements: (el) => el.classList?.contains("predio-tools"),
+        ignoreElements: (el) => el.classList?.contains("no-jpg"),
         onclone: (doc) => {
-          const c = doc.getElementById("card-predio");
-          // o que vem depois do prédio não entra na imagem
-          for (let el = c.nextElementSibling; el; el = el.nextElementSibling) el.style.visibility = "hidden";
-          const sub = doc.getElementById("predio-sub");
-          sub.textContent = `${modoPredio === "esteira" ? "Na esteira" : "Acumulado"} · gerado em ${br(hoje)}${F.uid && UN.get(F.uid) ? " · " + UN.get(F.uid).label : ""}`;
+          if (ate) { // o que vem depois de `ate` não entra na imagem
+            const c = doc.getElementById(ate.id);
+            for (let el = c.nextElementSibling; el; el = el.nextElementSibling) el.style.visibility = "hidden";
+          }
+          onclone?.(doc);
         },
       });
-      // margem em volta
       const m = 48, canvas = document.createElement("canvas");
       canvas.width = foto.width + 2 * m; canvas.height = foto.height + 2 * m;
       const g = canvas.getContext("2d");
@@ -514,18 +515,37 @@
       g.drawImage(foto, m, m);
       const a = document.createElement("a");
       a.href = canvas.toDataURL("image/jpeg", 0.92);
-      a.download = `indicadores-predio-${modoPredio}-nassau-garden-${hoje}.jpg`;
+      a.download = nome;
       a.click();
+      bt.textContent = txt;
     } catch (e) {
       console.error(e);
       bt.textContent = "Falhou, tente de novo";
       setTimeout(() => (bt.textContent = txt), 2500);
-      return;
     } finally {
+      desfazer?.();
       bt.disabled = false;
     }
-    bt.textContent = txt;
-  };
+  }
+
+  // Indicadores + prédio: do topo da aba até o fim do cartão do prédio
+  $("#btn-predio-jpg").onclick = () => baixarJpeg($("#btn-predio-jpg"), {
+    alvo: $("#aba-chamados"), ate: $("#card-predio"),
+    nome: `indicadores-predio-${modoPredio}-nassau-garden-${hoje}.jpg`,
+    onclone: (doc) => {
+      doc.getElementById("predio-sub").textContent = `${modoPredio === "esteira" ? "Na esteira" : "Acumulado"} · gerado em ${br(hoje)}${F.uid && UN.get(F.uid) ? " · " + UN.get(F.uid).label : ""}`;
+    },
+  });
+
+  // Aguardando agendamento: lista inteira, sem a rolagem
+  $("#btn-ag-jpg").onclick = () => baixarJpeg($("#btn-ag-jpg"), {
+    alvo: $("#card-agendamento"),
+    nome: `aguardando-agendamento-nassau-garden-${hoje}.jpg`,
+    preparar: () => { const c = $("#card-agendamento"); c.classList.add("exportando"); return () => c.classList.remove("exportando"); },
+    onclone: (doc) => {
+      doc.getElementById("ag-sub").textContent = `Direto da extranet (Gestão de Agendamento) · gerado em ${br(hoje)}`;
+    },
+  });
 
   // ---------- mapa ----------
   let svgEl = null, baseVB = null, vb = null;
