@@ -474,6 +474,59 @@
     a.download = `assistencia-tecnica-nassau-garden-${hoje}.csv`; a.click();
   };
 
+  // Indicadores + prédio esquemático em JPEG (html2canvas carregado só quando pedido)
+  let html2canvasP = null;
+  const carregarHtml2canvas = () => (html2canvasP ||= new Promise((ok, falha) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2canvas-pro.min.js";
+    sc.onload = () => ok(window.html2canvas);
+    sc.onerror = () => { html2canvasP = null; falha(new Error("não foi possível carregar o gerador de imagem (sem internet?)")); };
+    document.head.appendChild(sc);
+  }));
+  $("#btn-predio-jpg").onclick = async () => {
+    const bt = $("#btn-predio-jpg"), txt = bt.textContent;
+    bt.disabled = true; bt.textContent = "Gerando…";
+    try {
+      const h2c = await carregarHtml2canvas();
+      await document.fonts?.ready;
+      // Indicadores + prédio: do topo da aba até o fim do cartão do prédio
+      const sec = $("#aba-chamados"), card = $("#card-predio");
+      const r0 = sec.getBoundingClientRect(), r1 = card.getBoundingClientRect();
+      const fundo = getComputedStyle(document.body).backgroundColor || "#ffffff";
+      const foto = await h2c(sec, {
+        backgroundColor: fundo, scale: 2, useCORS: true,
+        height: Math.ceil(r1.bottom - r0.top),
+        // sem os botões; o detalhamento do apto só entra se estiver aberto
+        ignoreElements: (el) => el.classList?.contains("predio-tools"),
+        onclone: (doc) => {
+          const c = doc.getElementById("card-predio");
+          // o que vem depois do prédio não entra na imagem
+          for (let el = c.nextElementSibling; el; el = el.nextElementSibling) el.style.visibility = "hidden";
+          const sub = doc.getElementById("predio-sub");
+          sub.textContent = `${modoPredio === "esteira" ? "Na esteira" : "Acumulado"} · gerado em ${br(hoje)}${F.uid && UN.get(F.uid) ? " · " + UN.get(F.uid).label : ""}`;
+        },
+      });
+      // margem em volta
+      const m = 48, canvas = document.createElement("canvas");
+      canvas.width = foto.width + 2 * m; canvas.height = foto.height + 2 * m;
+      const g = canvas.getContext("2d");
+      g.fillStyle = fundo; g.fillRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(foto, m, m);
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/jpeg", 0.92);
+      a.download = `indicadores-predio-${modoPredio}-nassau-garden-${hoje}.jpg`;
+      a.click();
+    } catch (e) {
+      console.error(e);
+      bt.textContent = "Falhou, tente de novo";
+      setTimeout(() => (bt.textContent = txt), 2500);
+      return;
+    } finally {
+      bt.disabled = false;
+    }
+    bt.textContent = txt;
+  };
+
   // ---------- mapa ----------
   let svgEl = null, baseVB = null, vb = null;
   const TORRES = { A: "#c1", B: "#c2" };
