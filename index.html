@@ -108,10 +108,13 @@
         <div class="predio-det" id="predio-det" hidden></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="card-cat">
         <div class="card-head">
-          <div><h2>Chamados por categoria</h2><p class="card-sub">Categoria = primeira parte do campo Problema. Um chamado com itens de categorias diferentes conta em cada uma. Clique numa categoria para ver os problemas relatados.</p></div>
-          <div class="seg" id="cat-modo"><button class="active" data-m="chamados">Chamados</button><button data-m="itens">Itens</button></div>
+          <div><h2>Chamados por categoria</h2><p class="card-sub" id="cat-sub">Categoria = primeira parte do campo Problema. Um chamado com itens de categorias diferentes conta em cada uma. Clique numa categoria para ver os problemas relatados.</p></div>
+          <div class="card-head-tools no-jpg">
+            <div class="seg" id="cat-modo"><button class="active" data-m="chamados">Chamados</button><button data-m="itens">Itens</button></div>
+            <button type="button" class="btn ghost sm" id="btn-cat-jpg" title="Baixar as categorias como imagem JPEG">Baixar JPEG</button>
+          </div>
         </div>
         <div class="legend cat-leg" id="cat-leg"></div>
         <div id="g-cat"></div>

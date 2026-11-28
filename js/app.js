@@ -537,6 +537,16 @@
     },
   });
 
+  // Chamados por categoria: todas as categorias, sem a rolagem
+  $("#btn-cat-jpg").onclick = () => baixarJpeg($("#btn-cat-jpg"), {
+    alvo: $("#card-cat"),
+    nome: `chamados-por-categoria-${modoCat}-nassau-garden-${hoje}.jpg`,
+    preparar: () => { const c = $("#card-cat"); c.classList.add("exportando"); return () => c.classList.remove("exportando"); },
+    onclone: (doc) => {
+      doc.getElementById("cat-sub").textContent = `Contagem por ${modoCat === "chamados" ? "chamados" : "itens"}${F.cat ? " · filtro: " + F.cat : ""} · gerado em ${br(hoje)}`;
+    },
+  });
+
   // Aguardando agendamento: lista inteira, sem a rolagem
   $("#btn-ag-jpg").onclick = () => baixarJpeg($("#btn-ag-jpg"), {
     alvo: $("#card-agendamento"),
