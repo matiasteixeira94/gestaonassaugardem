@@ -221,6 +221,16 @@
       "bloco": "A2",
       "apto": "1403"
     },
+    "164": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1404"
+    },
+    "168": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "1503"
+    },
     "173": {
       "torre": "A",
       "bloco": "A2",
@@ -247,6 +257,6 @@
       "apto": "302"
     }
   },
-  "atualizado_em": "2026-11-28T20:35:51.526Z",
+  "atualizado_em": "2026-12-02T19:23:25.924Z",
   "fonte": "Cruzamento do nº do chamado (CSV do portal) com a unidade da extranet (Gestão de Agendamento, UGB VTCA)."
 }
