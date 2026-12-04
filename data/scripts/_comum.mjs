@@ -20,7 +20,7 @@ export async function baixar(url, quem = "gestaonassaugarden", tentativas = 3) {
   // O portal às vezes falha numa chamada isolada; tenta de novo antes de desistir.
   for (let t = 1; ; t++) {
     try {
-      const res = await fetch(url, { headers: { "User-Agent": `Mozilla/5.0 (${quem})` }, signal: AbortSignal.timeout(180_000) });
+      const res = await fetch(url, { headers: { "User-Agent": `Mozilla/5.0 (${quem})` }, signal: AbortSignal.timeout(900_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.text();
     } catch (e) {
