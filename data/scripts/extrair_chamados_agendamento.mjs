@@ -18,6 +18,7 @@
  */
 import { listarChamadosAgendamento, localizacaoDoChamado, BASE_URL } from "./viana_extranet/cliente.mjs";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ESCOPO, dataIso, gravar } from "./_comum.mjs";
 
@@ -63,9 +64,23 @@ console.log("Exemplos de Casa/Quadra:", [...new Set(bruto.map((l) => primeiraLin
 for (const f of bruto.filtros || []) console.log(`Filtro "${f.nome}": ${f.opcoes.slice(0, 30).join(" | ")}${f.opcoes.length > 30 ? " ..." : ""}`);
 
 const hoje = new Date().toISOString().slice(0, 10);
+// Quando a extranet não devolve a unidade de um chamado, usa a da extração anterior.
+let anteriores = {};
+try {
+  const velho = JSON.parse(readFileSync(new URL("../processed/chamados_agendamento.json", import.meta.url), "utf8"));
+  for (const i of velho.itens || []) if (/Bloco/i.test(i.unidade || "")) anteriores[i.numero] = i.unidade;
+} catch {}
+let reaproveitadas = 0;
+const unidadeDe = (l) => {
+  const u = String(l.casaQuadra ?? "").trim();
+  if (u) return u;
+  const v = anteriores[primeiraLinha(l.numero)];
+  if (v) reaproveitadas++;
+  return v || "";
+};
 const itens = bruto.filter(doEscopo).map((l) => ({
   numero: primeiraLinha(l.numero),
-  unidade: String(l.casaQuadra ?? "").trim(),
+  unidade: unidadeDe(l),
   abertura: dataIso(l.abertura),
   prazo: dataIso(l.prazo),
   status: String(l.statusAtual ?? "").trim(),
@@ -81,6 +96,7 @@ const destino = gravar("chamados_agendamento.json", {
   itens,
 });
 console.log(`${itens.length} chamados do ${ESCOPO.nome} aguardando agendamento`);
+if (reaproveitadas) console.log(`${reaproveitadas} unidades reaproveitadas da extração anterior (extranet não respondeu)`);
 console.log(`Gravado em ${destino}`);
 
 // Liga o id interno das unidades (CSV do portal) ao bloco/apto lido acima.
