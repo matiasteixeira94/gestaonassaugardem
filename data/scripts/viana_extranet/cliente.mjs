@@ -128,7 +128,7 @@ async function abrirComLogin() {
     try {
       const r = await context.request.get(URL_GESTAO_AGENDAMENTO, { timeout: 15000 });
       const html = await r.text();
-      if (r.url().includes("GestaoAgendamento") && !/necess[aá]rio fazer login/i.test(html) && /<table/i.test(html)) break;
+      if (r.url().includes("GestaoAgendamento") && !/necess[aá]rio fazer login/i.test(html) && !/<input[^>]*name=["']login["']/i.test(html) && /<table/i.test(html)) break;
     } catch {}
   }
   console.log("Login detectado.");
@@ -153,8 +153,20 @@ export async function listarChamadosAgendamento({ headless = true, maxPaginas = 
   const chamados = [];
   let filtros = [];
   try {
-    await page.goto(url, { waitUntil: "networkidle" });
-    if (await naTelaDeLogin(page)) {
+    // Logo após o login a extranet ainda pode estar redirecionando a janela e
+    // atropelar esta navegação; por isso tenta algumas vezes antes de desistir.
+    let logado = false;
+    for (let t = 1, max = comLogin ? 5 : 1; t <= max && !logado; t += 1) {
+      if (comLogin) await page.waitForTimeout(3000);
+      try {
+        await page.goto(url, { waitUntil: "networkidle" });
+        logado = !(await naTelaDeLogin(page));
+      } catch (e) {
+        if (t === max) throw e;
+      }
+      if (!logado && comLogin) console.log(`  tentativa ${t}: lista não abriu (${new URL(page.url()).pathname})`);
+    }
+    if (!logado) {
       throw new Error("A sessão da extranet expirou. Rode: npm run agendamento (abre o Chrome para logar e já extrai).");
     }
     filtros = await filtrosDaPagina(page);
