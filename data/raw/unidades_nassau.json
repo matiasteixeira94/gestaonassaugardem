@@ -116,6 +116,11 @@
       "bloco": "A1",
       "apto": "705"
     },
+    "83": {
+      "torre": "A",
+      "bloco": "A1",
+      "apto": "706"
+    },
     "86": {
       "torre": "A",
       "bloco": "A2",
@@ -216,6 +221,11 @@
       "bloco": "A2",
       "apto": "1303"
     },
+    "153": {
+      "torre": "A",
+      "bloco": "A2",
+      "apto": "1304"
+    },
     "157": {
       "torre": "A",
       "bloco": "A1",
@@ -262,6 +272,6 @@
       "apto": "302"
     }
   },
-  "atualizado_em": "2026-12-09T10:19:15.423Z",
+  "atualizado_em": "2026-12-11T11:09:04.424Z",
   "fonte": "Cruzamento do nº do chamado (CSV do portal) com a unidade da extranet (Gestão de Agendamento, UGB VTCA)."
 }
